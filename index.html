@@ -588,16 +588,19 @@ function school(){
     const [a,b]=rs.slice(-2), ma=avgOf(a), mb=avgOf(b), out=[];
     if(ma!=null&&mb!=null)out.push(`평균 ${ma} → ${mb} (${mb-ma>=0?'+':''}${(mb-ma).toFixed(1)}점)`);
     if(ma!=null&&mb!=null&&a.avg!=null&&b.avg!=null){const ga=ma-a.avg,gb=mb-b.avg;out.push(`학교 평균과의 차이 ${ga>=0?'+':''}${ga.toFixed(1)} → ${gb>=0?'+':''}${gb.toFixed(1)}`)}
-    if(a.lv&&b.lv)out.push(`등급 ${esc(a.lv)} → ${esc(b.lv)}`);
+    if(a.lv&&b.lv)out.push(`${/^\d$/.test(a.lv)?'등급':'성취도'} ${esc(a.lv)} → ${esc(b.lv)}`);
+    if(a.rg&&b.rg)out.push(`등급 ${a.rg} → ${b.rg}${b.rg<a.rg?' ▲':b.rg>a.rg?' ▼':''}`);
     if(pctOf(a)!=null&&pctOf(b)!=null)out.push(`석차 상위 ${pctOf(a)}% → ${pctOf(b)}%`);
     return `<li>${sTag(s)} <b>${a.term} → ${b.term}</b><div class="muted" style="margin-top:2px">${out.join(' · ')||'비교할 값이 없어요.'}</div></li>`}).join('');
   const vals=series.flatMap(x=>x.values).filter(v=>v!=null), lo=Math.max(0,Math.floor((Math.min(...vals)-5)/20)*20);
-  return `${mySchoolInput()}${nsCard(curSid)}<div class="chips">${TERMS.map(t=>`<button class="chip" data-term="${t}" aria-pressed="${term===t}">${t}</button>`).join('')}</div>
+  return `${mySchoolInput()}${nsCard(curSid)}
+  <section class="card"><h2>변화 추이 <small>학기 평균</small></h2>${lineChart(series,TERMS,{min:lo,max:100,unit:''})}
+    <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 점수 · 점선: 학교 평균</span></div></section>
+  <section class="card"><h2>변화 분석 <small>직전 학기 대비</small></h2><ul style="margin:0;padding-left:0;list-style:none;display:grid;gap:10px;font-size:15px">${analysis}</ul></section>
+  <h2 style="margin:18px 2px 8px;font-size:18px">학기별 기록</h2>
+  <div class="chips">${TERMS.map(t=>`<button class="chip" data-term="${t}" aria-pressed="${term===t}">${t}</button>`).join('')}</div>
   ${gradeSummary(rows)}
-  ${rows.map(card).join('')}
-  <section class="card"><h2>학기별 추이 <small>학기 평균</small></h2>${lineChart(series,TERMS,{min:lo,max:100,unit:''})}
-    <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 평균 · 점선: 학교 평균</span></div></section>
-  <section class="card"><h2>변화 분석 <small>직전 학기 대비</small></h2><ul style="margin:0;padding-left:0;list-style:none;display:grid;gap:10px;font-size:15px">${analysis}</ul></section>`;
+  ${rows.map(card).join('')}`;
 }
 
 function grades(){
@@ -857,14 +860,31 @@ function mockList(xs,who){
       ${who==='teacher'?`${x.byStu?`<button class="btn sm" data-okmock="${x.id}">확인</button>`:''}<button class="btn sm ghost" data-editmock="${x.id}">수정</button><button class="btn sm danger" data-delmock="${x.id}">${armed==='mx'+x.id?'정말?':'×'}</button>`
        :who==='student'&&x.byStu&&!preview?`<button class="btn sm ghost" data-editmymock="${x.id}">수정</button><button class="btn sm danger" data-delmymock="${x.id}">${armed==='mx'+x.id?'정말?':'×'}</button>`:''}</div>`).join('')}</div>`).join('');
 }
+let mockMetric='raw';
+const MOCK_MET={raw:['원점수',0,100],pct:['백분위',0,100],std:['표준점수',null,null],grade:['등급',1,9]};
+function mockAnalysis(xs){const labels=[...new Set(xs.map(mockLabel))];
+  const subs=[...new Set(xs.map(x=>x.subj))].sort(subjSort);if(!subs.length)return '';
+  const items=subs.map(s=>{const rs=labels.map(l=>xs.find(x=>x.subj===s&&mockLabel(x)===l)).filter(Boolean);
+    if(rs.length<2)return `<li>${sTag(s)} 비교할 시험이 아직 하나뿐이에요.</li>`;
+    const[a,b]=rs.slice(-2),out=[],dif=(x,y,u='')=>`${x} → ${y} (${y-x>=0?'+':''}${Math.round((y-x)*10)/10}${u})`;
+    if(a.raw!=null&&b.raw!=null)out.push('원점수 '+dif(a.raw,b.raw,'점'));
+    if(a.std!=null&&b.std!=null)out.push('표준점수 '+dif(a.std,b.std));
+    if(a.pct!=null&&b.pct!=null)out.push('백분위 '+dif(a.pct,b.pct));
+    if(a.grade!=null&&b.grade!=null)out.push(`등급 ${a.grade} → ${b.grade}${b.grade<a.grade?' ▲':b.grade>a.grade?' ▼':''}`);
+    return `<li>${sTag(s)} <b>${mockLabel(a)} → ${mockLabel(b)}</b><div class="muted" style="margin-top:2px">${out.join(' · ')||'비교할 값이 없어요.'}</div></li>`}).join('');
+  return `<section class="card"><h2>변화 분석 <small>직전 시험 대비</small></h2><ul style="margin:0;padding-left:0;list-style:none;display:grid;gap:10px;font-size:15px">${items}</ul></section>`}
 function mockChart(xs){const labels=[...new Set(xs.map(mockLabel))];if(labels.length<2)return '';
-  const subs=[...new Set(xs.filter(x=>x.raw!=null).map(x=>x.subj))].sort(subjSort);if(!subs.length)return '';
-  const col=SUBJ_COL;
-  const short=labels.map(l=>{const [ym]=l.split(' ');return labels.filter(z=>z.startsWith(ym+' ')).length>1?l:ym});
-  return `<section class="card"><h2>원점수 추이</h2>${lineChart(subs.map(s=>({color:col(s),labels:true,values:labels.map(l=>xs.find(x=>x.subj===s&&mockLabel(x)===l)?.raw??null)})),short,{min:0,max:100,unit:''})}
-    <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}</div></section>`}
-let mockSel=null;
-const MOCK_SUBJ=['국어','수학','영어','통합사회','통합과학'];
+  const [ml,mn,mx]=MOCK_MET[mockMetric], key=mockMetric;
+  const subs2=[...new Set(xs.filter(x=>x[key]!=null).map(x=>x.subj))].sort(subjSort);
+  const short2=labels.map(l=>{const [ym]=l.split(' ');return labels.filter(z=>z.startsWith(ym+' ')).length>1?l:ym});
+  const vals=xs.map(x=>x[key]).filter(v=>v!=null);
+  const lo=mn!=null?mn:Math.floor(Math.min(...vals)/10)*10-10, hi=mx!=null?mx:Math.ceil(Math.max(...vals)/10)*10+10;
+  const seg=`<div class="chips" style="margin:0 0 8px">${Object.entries(MOCK_MET).map(([k,[l]])=>`<button class="chip" data-mmet="${k}" aria-pressed="${mockMetric===k}">${l}</button>`).join('')}</div>`;
+  if(!subs2.length)return `<section class="card"><h2>변화 추이</h2>${seg}<div class="empty">${ml} 기록이 없어요.</div></section>`;
+  const vv=s=>labels.map(l=>{const v=xs.find(x=>x.subj===s&&mockLabel(x)===l)?.[key];return v==null?null:(key==='grade'?10-v:v)});
+  return `<section class="card"><h2>변화 추이${key==='grade'?' <small>위로 갈수록 좋은 등급</small>':''}</h2>${seg}
+    ${key==='grade'?lineChart(subs2.map(s=>({color:SUBJ_COL(s),labels:false,values:vv(s)})),short2,{min:1,max:9,unit:''}).replace(/>(\d)<\/text>/g,(m,d)=>'>'+(10-+d)+'등급</text>'):lineChart(subs2.map(s=>({color:SUBJ_COL(s),labels:true,values:vv(s)})),short2,{min:lo,max:hi,unit:''})}
+    <div class="legend">${subs2.map(s=>`<span><i style="background:${SUBJ_COL(s)}"></i>${esc(s)}</span>`).join('')}</div></section>`}
 function mockBulk(sid,who){const d=D(TODAY), sel=mockSel||{y:d.getFullYear(),m:d.getMonth()+1,kind:'학평'}, lockAll=who==='student'&&preview;
   const ex=ALL_MOCK.filter(x=>x.sid===sid&&x.y===sel.y&&x.m===sel.m&&x.kind===sel.kind);
   const row=(nm,i)=>{const r=ex.find(x=>x.subj===nm)||{}, lock=lockAll||(who==='student'&&r.id&&!r.byStu), dis=lock?' disabled':'';
@@ -882,12 +902,13 @@ function mockView(){
   return `<details class="card"${!MOCK.length||preview||mockSel?' open':''}><summary><b>성적표로 입력하기</b> <span class="muted" style="font-size:13px">한 시험 전 과목</span></summary>
     ${preview?'<p class="muted" style="margin:10px 0 0;font-weight:700">미리보기라 입력은 막혀 있어요.</p>':''}
     ${mockBulk(curSid,'student')}</details>
-  ${mockChart(MOCK)}
+  ${mockChart(MOCK)}${mockAnalysis(MOCK)}
   <section class="card"><h2>모의고사 기록 <small>최근 순</small></h2>${mockList(MOCK,'student')}</section>`;
 }
 function tMock(){const xs=ALL_MOCK.filter(x=>x.sid===schoolSid);
   return `<section class="card"><h2>성적표로 입력하기 <small>한 시험 전 과목 · 같은 시험·과목은 덮어써요</small></h2>${schoolSid!=null?mockBulk(schoolSid,'teacher'):''}</section>
-  <section class="card"><h2>${esc(stu(schoolSid)?.name||'')} 모의고사</h2>${mockList(xs,'teacher')}</section>`}
+  ${mockChart(xs)}${mockAnalysis(xs)}
+  <section class="card"><h2>${esc(stu(schoolSid)?.name||'')} 모의고사 기록</h2>${mockList(xs,'teacher')}</section>`}
 function schoolFields(defTerm){return `<label>학기<select name="term">${TERM_ORDER.map(t=>`<option${t===defTerm?' selected':''}>${t}</option>`).join('')}</select></label>
     <label>과목<select name="subj">${['영어','수학','국어','사회','과학','기타'].map(x=>`<option>${x}</option>`).join('')}</select></label>
     <label class="full subj-etc" hidden>과목 이름<input name="subj_etc" maxlength="20" placeholder="한국사, 정보, 일본어 …"></label>
@@ -1553,6 +1574,7 @@ document.addEventListener('click',async e=>{
     await save(()=>endSched(x,ym),`${ymLabel(ym)}부터 뺐어요`);return}
   if(d.lmode){lMode=d.lmode;render();return}
   if(d.ltoday){logDate=TODAY;render();return}
+  if(d.mmet){mockMetric=d.mmet;render();return}
   if(d.stucolor){const[sid,c]=d.stucolor.split('|');await save(()=>DB.update('profiles',{color:c},{id:U(+sid)}),'시간표 색을 바꿨어요');return}
   if(d.schedym){schedYM=ymAdd(schedYM,+d.schedym);selSlot=null;render();return}
   if(false&&d.lmonth){const x=D(logDate);x.setDate(1);x.setMonth(x.getMonth()+(+d.lmonth));logDate=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-01`;render();return}
