@@ -533,6 +533,7 @@ function school(){
       ${wTxt(r)?`<div class="row" style="border:0;padding-bottom:0"><span>반영비율</span><b style="font-weight:600">${wTxt(r)}</b></div>
       <div class="row" style="border:0;padding-bottom:0"><span>합산 점수</span><b>${totalOf(r)??'<span class="muted" style="font-weight:400">점수가 다 들어오면 계산돼요</span>'}</b></div>`:''}
       ${(r.mid!=null||r.fin!=null||r.perf!=null)&&(r.raw!=null||r.conv!=null||r.rg!=null)?`<div class="row" style="border:0;padding-bottom:0"><span>학기 원점수 · ${r.term.startsWith('고')?'등급':'환산'}</span><b>${r.raw??'–'}점 · ${r.term.startsWith('고')?(r.rg??'–')+'등급':'환산 '+(r.conv??'–')}</b></div>`:''}
+      ${r.term.startsWith('고')&&gradeSys(r.sid)===5&&nineOf(r)?(()=>{const x=nineOf(r);return `<div class="row" style="border:0;padding-bottom:0"><span>9등급제 환산</span><b>${x.exact?x.v+'등급':'≈ '+x.v+'등급'} <span class="muted" style="font-weight:400;font-size:13px">${x.exact?'석차 기준':'5등급 구간 평균'}</span></b></div>`})():''}
       <div class="row" style="border:0;padding-bottom:0"><span>석차</span><b>${r.rank&&r.n?`${r.rank} / ${r.n}명 <span class="muted">(상위 ${p}%)</span>`:r.n?`– / ${r.n}명`:'–'}</b></div>
       ${(r.mid==null||r.fin==null)&&(r.mid!=null||r.fin!=null)?'<p class="muted" style="margin:4px 0 0">아직 안 본 지필고사가 있어요. 지필 평균은 입력된 시험만으로 계산했어요.</p>':''}</section>`};
   const analysis=subs.map(s=>{const rs=TERMS.map(t=>SCHOOL.find(x=>x.term===t&&x.subj===s)).filter(Boolean);
@@ -545,6 +546,7 @@ function school(){
     return `<li>${sTag(s)} <b>${a.term} → ${b.term}</b><div class="muted" style="margin-top:2px">${out.join(' · ')||'비교할 값이 없어요.'}</div></li>`}).join('');
   const vals=series.flatMap(x=>x.values).filter(v=>v!=null), lo=Math.max(0,Math.floor((Math.min(...vals)-5)/20)*20);
   return `${mySchoolInput()}${nsCard(curSid)}<div class="chips">${TERMS.map(t=>`<button class="chip" data-term="${t}" aria-pressed="${term===t}">${t}</button>`).join('')}</div>
+  ${gradeSummary(rows)}
   ${rows.map(card).join('')}
   <section class="card"><h2>학기별 추이 <small>학기 평균</small></h2>${lineChart(series,TERMS,{min:lo,max:100,unit:''})}
     <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 평균 · 점선: 학교 평균</span></div></section>
@@ -840,6 +842,21 @@ function schoolFields(defTerm){return `<label>학기<select name="term">${TERM_O
 // ===== 내신성적 통지표: 한 학기 전 과목 한 번에 + 내신점수(합산) =====
 const REPORT_SUBJ=['국어','수학','사회','도덕','과학','영어','역사','기술·가정','정보','한문','체육','음악','미술'];
 const REPORT_SUBJ_HI=['국어','수학','영어','한국사','통합사회','통합과학','과학탐구실험','정보','제2외국어','기술·가정','체육','음악','미술'];
+// 고교 등급제: 2025년 고1 입학생부터 5등급제(1등급 상위10%·2등급 34%·3등급 66%·4등급 90%), 그 전 입학생은 9등급제(4·11·23·40·60·77·89·96%)
+const CUT9=[4,11,23,40,60,77,89,96,100], CUT5=[10,34,66,90,100];
+const schoolYear=()=>{const d=D(TODAY);return d.getMonth()+1>=3?d.getFullYear():d.getFullYear()-1};
+const gradeSys=sid=>{const g=stu(sid)?.grade||'';const m=/^고(\d)/.exec(g);if(!m)return 5;return schoolYear()-(+m[1]-1)>=2025?5:9};
+const pctToGrade=(p,cut)=>cut.findIndex(c=>p<=c+1e-9)+1;
+// 5등급 → 9등급 환산: 석차·수강자수가 있으면 백분위로 정확히, 없으면 그 등급 구간 안의 9등급 평균(기대값)으로 어림
+const NINE_OF5={1:1.6,2:3.42,3:5.0,4:6.58,5:8.4};
+function gradeSummary(rows){const hs=rows.filter(r=>r.term.startsWith('고')&&r.rg);if(!hs.length)return '';
+  const sys=gradeSys(hs[0].sid), m=xs=>Math.round(xs.reduce((a,b)=>a+b,0)/xs.length*100)/100, a=m(hs.map(r=>r.rg)), n9=hs.map(nineOf).filter(Boolean);
+  const all=SCHOOL.filter(r=>r.term.startsWith('고')&&r.rg), aAll=all.length?m(all.map(r=>r.rg)):null, n9All=all.map(nineOf).filter(Boolean);
+  return `<section class="card"><h2>${hs[0].term} 평균 등급 <small>${sys}등급제 · ${hs.length}과목</small></h2>
+    <div class="stats" style="grid-template-columns:repeat(${sys===5?2:1},minmax(0,1fr))"><div class="stat"><b>${a}</b><span>평균 등급</span></div>${sys===5&&n9.length?`<div class="stat"><b>≈ ${m(n9.map(x=>x.v))}</b><span>9등급제 환산</span></div>`:''}</div>
+    ${all.length>hs.length?`<div class="row" style="margin-top:6px;border:0"><span>고등 전체 평균</span><b>${aAll}등급${sys===5&&n9All.length?` · 9등급 환산 ≈ ${m(n9All.map(x=>x.v))}`:''}</b></div>`:''}
+    <p class="muted" style="margin:6px 0 0;font-size:12px">과목별 단위수(학점) 없이 단순 평균이에요.${sys===5?' 9등급 환산은 석차가 있으면 석차로, 없으면 등급 구간 평균으로 어림한 값이에요.':''}</p></section>`}
+function nineOf(r){if(r.rank&&r.n)return {v:pctToGrade(r.rank/r.n*100,CUT9),exact:true};if(r.rg&&NINE_OF5[r.rg]!=null)return {v:NINE_OF5[r.rg],exact:false};return null}
 const levelTerms=sid=>{const g=stu(sid)?.grade||'';return TERM_ORDER.filter(t=>t.startsWith(g.startsWith('고')?'고':'중'))};
 function bulkCard(sid,who){
   const terms=TERM_ORDER, bt=bulkTerm&&terms.includes(bulkTerm)?bulkTerm:(levelTerms(sid).find(t=>t.startsWith(stu(sid)?.grade||'?'))||levelTerms(sid)[0]||'중1-1');
@@ -847,14 +864,14 @@ function bulkCard(sid,who){
   const row=(nm,i,custom)=>{const r=ex.find(x=>x.subj===nm)||{}, lock=who==='student'&&r.subj&&!r.byStu;
     return `<tr${lock?' class="muted"':''}><td>${custom?`<input name="b${i}_name" maxlength="20" placeholder="과목" value="${esc(nm||'')}">`:`${esc(nm)}<input type="hidden" name="b${i}_name" value="${esc(nm)}">`}</td>
       <td><select name="b${i}_lv"${lock?' disabled':''}>${['','A','B','C','D','E','P'].map(v=>`<option${v===(r.lv||'')?' selected':''}>${v}</option>`).join('')}</select></td>
-      ${hi?`<td><select name="b${i}_rg"${lock?' disabled':''}>${['',1,2,3,4,5,6,7,8,9].map(v=>`<option${String(v)===String(r.rg??'')?' selected':''}>${v}</option>`).join('')}</select></td>`
+      ${hi?`<td><select name="b${i}_rg"${lock?' disabled':''}>${['',...Array.from({length:gradeSys(sid)},(_,k)=>k+1)].map(v=>`<option${String(v)===String(r.rg??'')?' selected':''}>${v}</option>`).join('')}</select></td>`
         :`<td><input name="b${i}_cv" type="number" min="0" max="9" inputmode="numeric" value="${r.conv??''}"${lock?' disabled':''}></td>`}
       <td><input name="b${i}_raw" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.raw??''}"${lock?' disabled':''}></td></tr>`};
   const n=names.length;
   return `<details class="card"${bulkTerm?' open':''}><summary><b>통지표로 한 번에 입력</b> <span class="muted" style="font-size:13px">한 학기 전 과목</span></summary>
     <form id="bulkForm" data-sid="${sid}" data-who="${who}" data-n="${n+2}" style="margin-top:12px">
       <label class="fl">학기<select name="term" data-bulkterm="1">${terms.map(t=>`<option${t===bt?' selected':''}>${t}</option>`).join('')}</select></label>
-      <div style="overflow-x:auto;margin-top:10px"><table class="btab"><thead><tr><th>과목</th><th>성취도</th><th>${hi?'등급':'환산'}</th><th>원점수</th></tr></thead>
+      <div style="overflow-x:auto;margin-top:10px"><table class="btab"><thead><tr><th>과목</th><th>성취도</th><th>${hi?`등급<small style="font-weight:400">(${gradeSys(sid)}등급제)</small>`:'환산'}</th><th>원점수</th></tr></thead>
       <tbody>${names.map((nm,i)=>row(nm,i,!base.includes(nm))).join('')}${row('',n,true)}${row('',n+1,true)}</tbody></table></div>
       <p class="muted" style="font-size:13px;margin:8px 0">빈칸이거나 0점·성취도 없음인 과목은 저장하지 않아요.</p>
       <button class="btn full">이 학기 저장</button></form></details>`;
