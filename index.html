@@ -184,7 +184,7 @@ tr.hl td{background:color-mix(in srgb,var(--en) 18%,transparent)}
 .sc.all{height:auto;min-height:44px;align-content:center}.sc.sel{outline:3px solid var(--ink);outline-offset:-1px}
 .slotpanel{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .nm.영어{background:color-mix(in srgb,var(--en) 45%,var(--card))}.nm.수학{background:color-mix(in srgb,var(--ma) 35%,var(--card))}
-.nm.fill{background:none!important;font-size:12px;display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:0;white-space:nowrap}.nm.fill small{margin:0;font-size:9px}.nm small{font-size:9px;margin-left:2px;opacity:.7}.swatches{display:flex;flex-wrap:wrap;gap:10px}.sw{width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer}.sw.on{border-color:var(--ink)}
+.nm.fill{background:none!important;font-size:12px;display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:0;white-space:nowrap}.nm.fill small{margin:0;font-size:9px}.nm small{font-size:9px;margin-left:2px;opacity:.7}.swatches{display:flex;flex-wrap:wrap;gap:10px}.swl{display:grid;justify-items:center;gap:2px;cursor:pointer}.swl input{position:absolute;opacity:0;pointer-events:none}.swl small{font-size:11px;color:var(--mute)}.swl input:checked+.sw{border-color:var(--ink)}.swl input:focus-visible+.sw{outline:2px solid var(--priv)}.sw{width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer}.sw.on{border-color:var(--ink)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .b.ex{background:color-mix(in srgb,var(--en) 30%,transparent);color:light-dark(#7a5c00,#f5cf3a)}
 .empty{padding:20px 0;text-align:center;color:var(--mute);font-size:14px}
@@ -248,7 +248,8 @@ const setSchedSubj=async(x,nx,ym)=>{if(x.sm&&x.sm>=ym)return DB.update('schedule
   await DB.update('schedules',{end_month:ymAdd(ym,-1)},{id:x.id});return DB.insert('schedules',{student_id:U(x.sid),dow:x.dow,time:x.time,subject:nx,start_month:ym,end_month:x.em})};
 const ymLabel=ym=>{const[y,m]=ym.split('-');return `${y}년 ${+m}월`};
 // 학생별 파스텔 색 (보내 준 일정표 색을 옅게)
-const PASTEL=['#F9C9F0','#FCCB98','#F3B2AD','#FDE7A6','#A9CBEE','#C8E6B5','#D6C6F2','#B9E3DE','#F6D3B8','#E3E3E3'];
+const PASTEL=['#F5B5E1','#FFD3DC','#FFCB99','#FFE7A1','#BFE3F7','#A9B9E0','#CDEBB8','#D9C8F2','#BDE8DD'];
+const PASTEL_NAME={'#F5B5E1':'핑크','#FFD3DC':'분홍','#FFCB99':'주황','#FFE7A1':'노랑','#BFE3F7':'하늘','#A9B9E0':'네이비','#CDEBB8':'연두','#D9C8F2':'라벤더','#BDE8DD':'민트'};
 const stuColor=sid=>{const s=stu(sid);if(s&&s.color)return s.color;const i=STUDENTS.findIndex(x=>x.id===sid);return PASTEL[(i<0?0:i)%PASTEL.length]};
 const ALL_SCHEDULE=[], ALL_LESSONS=[], ASSIGN=[], RESULTS={}, ALL_SCHOOL=[];
 const TYPES=['개념평가','맞춤평가','숙제평가','단원평가','내신모고','기출평가'];
@@ -696,7 +697,7 @@ function tManage(){
       <button class="btn sm danger" data-rotlink="${sid}">${armed==='l'+sid?'정말 새로 만들기':'새 링크 만들기'}</button></div>
     <p class="muted" style="margin:8px 0 0">학생이 처음 열 때 번호 네 자리를 한 번 넣으면 그다음부터는 바로 들어가요. 링크가 다른 사람에게 퍼졌으면 "새 링크 만들기"를 누르세요. 예전 링크는 바로 못 써요.</p>`:'<div class="empty">링크를 불러오지 못했어요.</div>'}</section>
   <div class="acts" style="margin-bottom:12px"><button class="btn sm ghost" data-repin="${sid}">로그인 번호 변경</button><button class="btn sm ghost" data-gostu="${sid}">학생 페이지로</button><button class="btn sm danger" data-delstu="${sid}">${armed==='s'+sid?'정말 삭제':'학생 삭제'}</button></div>
-  <section class="card"><h2>시간표 색</h2><div class="swatches">${PASTEL.map(c=>`<button class="sw${stuColor(sid)===c?' on':''}" style="background:${c}" data-stucolor="${sid}|${c}" aria-label="색 ${c}"></button>`).join('')}</div></section>
+  <section class="card"><h2>시간표 색</h2><div class="swatches">${PASTEL.map(c=>`<span class="swl"><button class="sw${stuColor(sid)===c?' on':''}" style="background:${c}" data-stucolor="${sid}|${c}" aria-label="${PASTEL_NAME[c]}"></button><small>${PASTEL_NAME[c]}</small></span>`).join('')}</div></section>
   <details class="card" open><summary><b>학생 정보 수정</b> <span class="muted">이름 · 학교 · 학년 · 과목</span></summary>
     <form id="editStuForm" class="form" data-sid="${sid}" style="margin-top:12px">
       <label>이름<input name="name" value="${esc(s.name)}" required></label><label>학교<input name="school" value="${esc(s.school)}"></label>
@@ -710,6 +711,8 @@ function tManage(){
       <label>로그인 번호 (4자리)<input name="pin" inputmode="numeric" pattern="\\d{4}" maxlength="4" required></label>
       <div class="full fl">듣는 과목<div class="checks"><label><input type="checkbox" name="subj" value="영어" checked> 영어</label><label><input type="checkbox" name="subj" value="수학"> 수학</label></div></div>
       <div class="full fl">정규 수업 <span style="font-weight:400">칸을 누를 때마다 영어 → 수학 → 없음 · 이름이 있는 칸은 다른 학생 수업이라 못 골라요</span>${slotGrid('reg')}</div>
+      <div class="full fl">시간표 색<div class="swatches" style="margin-top:6px">${(()=>{const used=new Set(STUDENTS.map(x=>x.color).filter(Boolean)), def=PASTEL.find(c=>!used.has(c))||PASTEL[0];
+        return PASTEL.map(c=>`<label class="swl"><input type="radio" name="color" value="${c}"${c===def?' checked':''}><span class="sw" style="background:${c}" title="${PASTEL_NAME[c]}"></span><small>${PASTEL_NAME[c]}${used.has(c)?' · 사용 중':''}</small></label>`).join('')})()}</div></div>
       <button class="btn full">등록</button></form>
   </div></details>`}
   return `<div class="head"><h1>관리</h1><div class="sub">선생님만 보여요</div></div>${seg}${body}`;
@@ -1384,6 +1387,7 @@ document.addEventListener('submit',async e=>{
     const slots=Object.entries(regSlots).filter(([k,v])=>{const[d,t]=k.split('|');return v&&subjects.includes(v)&&!schedAt(CUR_YM).some(x=>x.dow===+d&&x.time===t&&stu(x.sid))});
     await save(async()=>{const out=await DB.api('admin',{action:'create',name:nm,school:g('school'),grade:g('grade'),subjects,pin:pn});
       if(slots.length)await DB.insertMany('schedules',slots.map(([k,v])=>{const[d,t]=k.split('|');return {student_id:out.id,dow:+d,time:t,subject:v,start_month:CUR_YM}}));
+      if(g('color'))await DB.update('profiles',{color:g('color')},{id:out.id});
       regSlots={};return out},out=>{const n=N(out.id);mSid=n;mTab='students';ttab='manage';pinNotice={sid:n,pin:pn,isNew:true};return `${nm} 학생을 등록했어요`});window.scrollTo(0,0);return}
   if(f.id==='editStuForm'){const sid=+f.dataset.sid, subjects=fd.getAll('subj');
     if(!g('name')){toast('이름을 넣어 주세요');return}if(!subjects.length){toast('과목을 하나 이상 골라 주세요');return}
