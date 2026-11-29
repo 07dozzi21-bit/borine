@@ -122,6 +122,7 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .mnm sup{font-size:9px;margin-left:1px}.mx{display:flex;gap:3px;align-items:center;font-size:10px;color:var(--mute)}
 .grip{flex:none;width:28px;align-self:stretch;display:grid;place-items:center;color:var(--mute);font-size:18px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;margin-left:-6px}
 .todo.dragging{background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.15);border-radius:12px;position:relative;z-index:2}.todo.dragging .grip{cursor:grabbing}
+.tag.ns{background:var(--soft);color:var(--mute);border:1px dashed var(--line)}
 .wk-today{border-color:var(--deep)}
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
@@ -407,12 +408,12 @@ function sLessonPage(){
   ${due.length?`<section class="card"><h2>이 수업까지 해 올 과제 <small>${due.length}개</small></h2>${due.map(a=>item(a)).join('')}</section>`:''}`;
 }
 function item(a,inLesson){
-  const canCheck=a.type==='숙제평가'&&D(a.given)<=D(TODAY);
+  const canCheck=(a.type==='숙제평가'||a.ns)&&D(a.given)<=D(TODAY);
   let act='';
   if(a.status==='todo'&&canCheck) act=`<button class="check" data-done="${a.id}">완료 체크</button>`;
   else if(a.status==='submitted') act=`<div class="doneat">✓ ${fmtAt(a.doneAt)} 완료${lateMark(a)} <button class="undo" data-undo="${a.id}">취소</button></div>`;
   else if(a.status==='graded'&&a.doneAt) act=`<div class="doneat">✓ ${fmtAt(a.doneAt)} 완료${lateMark(a)}</div>`;
-  return `<div class="item"><div class="top"><span class="tag ${a.subj}">${a.subj}</span><span class="tag type">${a.type}</span>${stat(a)}</div>
+  return `<div class="item"><div class="top"><span class="tag ${a.subj}">${a.subj}</span><span class="tag type">${a.type}</span>${a.ns?'<span class="tag ns">미반영</span>':''}${stat(a)}</div>
   <div class="t">${esc(a.title)}</div><div class="meta"><span>${esc(a.unit)}</span></div>
   <div class="meta"><span>내준 날 ${mdw(a.given)}</span><span>마감 ${mdw(a.due)}</span></div>${act}</div>`;
 }
@@ -425,7 +426,7 @@ function nextLesson(){
 
 function home(){
   const n=nextLesson(), dd=n?diff(n.day,TODAY):0;
-  const todo=A.filter(a=>a.status==='todo'&&D(a.given)<=D(TODAY)&&(a.type==='숙제평가'||a.due>=TODAY)).sort((a,b)=>a.due.localeCompare(b.due));
+  const todo=A.filter(a=>a.status==='todo'&&D(a.given)<=D(TODAY)&&(a.type==='숙제평가'||a.ns||a.due>=TODAY)).sort((a,b)=>a.due.localeCompare(b.due));
   const lastFb=LESSONS.find(l=>l.good);
   return `<div class="head"><div class="sub">${mdw(TODAY)}</div><h1>${esc(ME.name)}님,</h1><p class="greet">${esc(greetFor(curSid))}</p></div>${installCard()}
   <section class="card"><h2>다음 수업</h2>${!n?'<div class="empty">예정된 수업이 없어요.</div>':`
@@ -485,7 +486,7 @@ function homework(){
       <div class="legend"><span><i style="background:var(--en)"></i>영어</span><span><i style="background:var(--ma)"></i>수학</span><span>점 = 그날 마감 과제</span></div></section>
       <section class="card"><h2>${mdw(hwDate)} 마감</h2>${list(hwDate)}</section>`;
   }
-  const lateHw=A.filter(a=>a.status==='todo'&&a.type==='숙제평가'&&a.due<TODAY).sort((a,b)=>a.due.localeCompare(b.due));
+  const lateHw=A.filter(a=>a.status==='todo'&&(a.type==='숙제평가'||a.ns)&&a.due<TODAY).sort((a,b)=>a.due.localeCompare(b.due));
   const lateCard=lateHw.length?`<section class="card" style="border-color:var(--bad)"><h2 style="color:var(--bad)">기한 지난 숙제 <small>${lateHw.length}개</small></h2>${lateHw.map(a=>item(a)).join('')}</section>`:'';
   return `<div class="head"><h1>과제</h1><div class="sub">캘린더는 마감일 기준 · 숙제평가는 다 하면 완료 체크 · 기한이 지나도 체크할 수 있어요</div></div>${seg}${lateCard}${body}`;
 }
@@ -504,7 +505,7 @@ function lineChart(series,labels,{min=0,max=100,unit='%'}={}){
 
 function borine(){
   const subs=['영어','수학'].filter(s=>gSubs[s]);
-  const pick=a=>subs.includes(a.subj);
+  const pick=a=>subs.includes(a.subj)&&!a.ns;
   let start=null,end=null,pStart=null,pEnd=null,label='전체 기간',pLabel='';
   if(gPer==='주간'){start=monday(rDate);end=add(start,6);pStart=add(start,-7);pEnd=add(start,-1);label=`${mdw(start)} – ${mdw(end)}`;pLabel='지난주'}
   if(gPer==='월간'){const d=D(rDate);start=S(new Date(d.getFullYear(),d.getMonth(),1));end=S(new Date(d.getFullYear(),d.getMonth()+1,0));
@@ -665,7 +666,7 @@ function tToday(){
     ${TODOS.filter(t=>!t.done&&(!t.due||t.due<=TODAY)).sort(todoOrd).map(t=>todoRow(t,true)).join('')||'<div class="empty">오늘까지 할 일은 다 했어요.</div>'}
     <button class="more" data-ttab="todos">할일 전체 보기 · 추가</button></section>
   <section class="card"><h2>채점할 것</h2>
-    ${grading.length?grading.map(x=>`<div class="srow"><div>${sTag(x.a.subj)} <span class="tag type">${x.a.type}</span> <b>${esc(x.a.title)}</b><div class="muted">마감 ${mdw(x.a.due)} · 채점 대기 ${x.n}명</div></div>
+    ${grading.length?grading.map(x=>`<div class="srow"><div>${sTag(x.a.subj)} <span class="tag type">${x.a.type}</span>${x.a.ns?'<span class="tag ns">미반영</span>':''} <b>${esc(x.a.title)}</b><div class="muted">마감 ${mdw(x.a.due)} · 채점 대기 ${x.n}명</div></div>
       <button class="btn sm" data-grade="${x.a.id}">채점</button></div>`).join(''):'<div class="empty">채점할 과제가 없어요.</div>'}</section>
   <section class="card"><h2>마감 지난 미완료 숙제평가</h2>
     ${late.length?late.map(x=>`<button class="lrow" data-grade="${x.a.id}" data-hl="${x.s.id}"><span style="flex:1;text-align:left"><b>${esc(x.s.name)}</b> · ${esc(x.a.title)}<span style="display:block;font-size:13px;color:var(--mute)">마감 ${mdw(x.a.due)}</span></span><span class="st late">${-diff(x.a.due,TODAY)}일 지남</span><span aria-hidden="true" style="color:var(--mute)">›</span></button>`).join(''):'<div class="empty">없어요.</div>'}</section>
@@ -799,13 +800,14 @@ function tWork(){
       <label>전국 평균<input name="nat" type="number" step="0.1" placeholder="채점 때 입력 가능"></label>
       <label>경남 평균<input name="gn" type="number" step="0.1" placeholder="채점 때 입력 가능"></label><p class="muted full" style="margin:0">학생별 점수는 과제를 내면 바로 열리는 채점표에서 넣어요.</p></div>
     <div class="full fl">대상 학생<div class="checks" id="hwTargets">${STUDENTS.map(s=>`<label><input type="checkbox" name="t" value="${s.id}"${s.subjects.includes('영어')?' checked':''}> ${esc(s.name)}</label>`).join('')}</div></div>
+    <label class="full chk-ns"><input type="checkbox" name="ns" value="1"> 성적·평가에 반영 안 함 <span class="muted" style="font-weight:400">(완료 체크만)</span></label>
     <button class="btn full">과제 내기</button></form></section>`;
   const upcoming=ASSIGN.filter(a=>a.due>=TODAY).sort((a,b)=>a.due.localeCompare(b.due)||a.given.localeCompare(b.given)), past=ASSIGN.filter(a=>a.due<TODAY).sort((a,b)=>b.due.localeCompare(a.due));
   const list=showPastList?[...upcoming,...past]:upcoming;
   return `<div class="head"><h1>과제·채점</h1></div>${seg}
   ${list.map(a=>{const rs=Object.entries(RESULTS[a.id]||{}).filter(([sid])=>stu(+sid)).map(x=>x[1]);
     const done=rs.filter(r=>r.status!=='todo').length, gr=rs.filter(r=>r.status==='graded').length, w=waitingOf(a);
-    return `<div class="item" style="background:var(--card)"><div class="top">${sTag(a.subj)}<span class="tag type">${a.type}</span>${w?`<span class="st soon">채점 대기 ${w}</span>`:''}</div>
+    return `<div class="item" style="background:var(--card)"><div class="top">${sTag(a.subj)}<span class="tag type">${a.type}</span>${a.ns?'<span class="tag ns">미반영</span>':''}${w?`<span class="st soon">채점 대기 ${w}</span>`:''}</div>
       <div class="t">${esc(a.title)}</div><div class="meta"><span>${esc(a.unit)}</span></div>
       <div class="meta"><span>내준 날 ${mdw(a.given)}</span><span>마감 ${mdw(a.due)}</span><span>대상 ${rs.length} · 완료 ${done} · 채점 ${gr}</span></div>
       <div class="acts" style="margin-top:6px"><button class="btn sm" data-grade="${a.id}">채점표</button><button class="btn sm ghost" data-edithw="${a.id}">편집</button><button class="btn sm danger" data-delhw="${a.id}">${armed==='h'+a.id?'정말 삭제':'삭제'}</button></div></div>`}).join('')||'<div class="empty">마감이 남은 과제가 없어요.</div>'}
@@ -1052,6 +1054,7 @@ function tEditHw(a){
       <label>만점<input name="max" type="number" min="1" value="${a.max??100}"></label>
       <label>전국 평균<input name="nat" type="number" step="0.1" value="${a.nat??''}"></label>
       <label>경남 평균<input name="gn" type="number" step="0.1" value="${a.gn??''}"></label></div>
+    <label class="full chk-ns"><input type="checkbox" name="ns" value="1"${a.ns?' checked':''}> 성적·평가에 반영 안 함 <span class="muted" style="font-weight:400">(완료 체크만)</span></label>
     <button class="btn full">저장</button></form>
   <section class="card"><h2>받은 학생 <small>${targets.length}명</small></h2>
     ${targets.map(n=>{const r=RESULTS[a.id][n];return `<div class="srow"><div><b>${esc(stu(n).name)}</b> <span class="muted">${r.status==='graded'?'채점됨':r.status==='submitted'?'완료 · 채점 전':'진행 중'}</span></div>
@@ -1075,7 +1078,7 @@ function tStudentDetail(sid){
   const occ=[];for(let i=-14;i<=14;i++){const day=add(TODAY,i);dayLessons(sid,day).forEach(o=>{if(i<=7||o.extra)occ.push(o)})}
   const past=occ.filter(o=>o.day<TODAY||(o.day===TODAY&&o.time<=NOW_TIME)).reverse(), next=occ.filter(o=>!past.includes(o));
   const mine=ASSIGN.filter(a=>RESULTS[a.id]?.[sid]).map(a=>({...a,...RESULTS[a.id][sid]}));
-  const gr=mine.filter(a=>a.status==='graded'&&a.correct!=null), avg=gr.length?(gr.reduce((x,a)=>x+rate(a),0)/gr.length).toFixed(1):'-';
+  const gr=mine.filter(a=>a.status==='graded'&&a.correct!=null&&!a.ns), avg=gr.length?(gr.reduce((x,a)=>x+rate(a),0)/gr.length).toFixed(1):'-';
   const open=TODOS.filter(t=>t.sid===sid&&!t.done);
   const row=o=>{const l=lessonOf(sid,o.day,o.subj)||{}, td=todosOf(sid,o.day,o.subj).filter(t=>!t.done).length, isPast=past.includes(o);
     return `<button class="lrow" data-open="${lkey(sid,o.day,o.subj)}"><span class="d">${mdw(o.day)}<small>${o.time}</small></span>
@@ -1107,7 +1110,7 @@ function tStudentDetail(sid){
       <button class="btn">보충수업 추가</button></form></section>
   <section class="card"><h2>다가오는 수업 <small>수업을 누르면 기록·과제·할일</small></h2>${next.length?next.map(row).join(''):'<div class="empty">일주일 안에 수업이 없어요.</div>'}</section>
   <section class="card"><h2>지난 수업 <small>최근 2주</small></h2>${past.length?past.map(row).join(''):'<div class="empty">지난 2주 수업이 없어요.</div>'}</section>
-  <section class="card"><h2>과제 <small>처리할 것부터 · 상태를 누르면 채점표</small></h2>${mine.length?[...mine].sort((a,b)=>pri(a)-pri(b)||(pri(a)===5?b.due.localeCompare(a.due):a.due.localeCompare(b.due))).slice(0,showAllHw?999:8).map(a=>`<div class="srow"><div>${sTag(a.subj)} <span class="tag type">${a.type}</span> ${esc(a.title)}<div class="muted" style="font-size:12px">마감 ${mdw(a.due)}</div></div>
+  <section class="card"><h2>과제 <small>처리할 것부터 · 상태를 누르면 채점표</small></h2>${mine.length?[...mine].sort((a,b)=>pri(a)-pri(b)||(pri(a)===5?b.due.localeCompare(a.due):a.due.localeCompare(b.due))).slice(0,showAllHw?999:8).map(a=>`<div class="srow"><div>${sTag(a.subj)} <span class="tag type">${a.type}</span>${a.ns?'<span class="tag ns">미반영</span>':''} ${esc(a.title)}<div class="muted" style="font-size:12px">마감 ${mdw(a.due)}</div></div>
     <div class="acts" style="align-items:center"><button class="btn sm ghost" data-edithw="${a.id}">편집</button><button class="glink" data-grade="${a.id}" data-hl="${sid}">${a.status==='graded'&&a.correct!=null?`<b${rate(a)<=50?' style="color:var(--bad)"':''}>${rate(a)}%</b>${a.score!=null&&a.type!=='단원평가'?` <span class="muted">${a.score}점</span>`:''}`:a.status==='graded'&&a.score!=null?`<b>${a.score}점</b>`:a.status==='submitted'?'<span class="st done">완료 · 채점 전</span>':a.type==='숙제평가'&&a.due<TODAY?'<span class="st late">마감 지남 · 미완료</span>':a.due<=TODAY?'<span class="st soon">채점 전</span>':`<span class="muted">${D(a.given)>D(TODAY)?'예정':'진행 중'}</span>`} ›</button></div></div>`).join('')+(mine.length>8&&!showAllHw?`<button class="more" data-allhw="1">과제 ${mine.length}개 모두 보기</button>`:''):'<div class="empty">과제가 없어요. 수업을 눌러 과제를 낼 수 있어요.</div>'}</section>
   ${memoCard(sid,'teacher')}
   ${accessCard(sid)}`;
@@ -1145,9 +1148,10 @@ function tLessonPage(){
         <label>만점<input name="max" type="number" min="1" value="100"></label>
         <label>전국 평균<input name="nat" type="number" step="0.1"></label><label>경남 평균<input name="gn" type="number" step="0.1"></label><p class="muted full" style="margin:0">학생별 점수는 과제를 내면 바로 열리는 채점표에서 넣어요.</p></div>
       ${mates.length?`<div class="full fl">같은 시간 학생에게도 내기<div class="checks">${mates.map(m=>`<label><input type="checkbox" name="t" value="${m.sid}" checked> ${esc(stu(m.sid).name)}</label>`).join('')}</div></div>`:''}
+      <label class="full chk-ns"><input type="checkbox" name="ns" value="1"> 성적·평가에 반영 안 함 <span class="muted" style="font-weight:400">(완료 체크만)</span></label>
       <button class="btn full">${esc(s.name)}${mates.length?' 외':''}에게 과제 내기</button></form></section>
   <section class="card"><h2>낸 과제 <small>${given.length}개</small></h2>
-    ${given.map(a=>`<div class="srow"><div><span class="tag type">${a.type}</span> <b>${esc(a.title)}</b><div class="muted" style="font-size:12px">${esc(a.unit)} · 마감 ${mdw(a.due)} · ${a.total}문항</div></div><div class="acts"><button class="btn sm ghost" data-edithw="${a.id}">편집</button><button class="btn sm ghost" data-grade="${a.id}">채점표</button></div></div>`).join('')||'<div class="empty" style="padding:10px 0">아직 낸 과제가 없어요.</div>'}
+    ${given.map(a=>`<div class="srow"><div><span class="tag type">${a.type}</span>${a.ns?'<span class="tag ns">미반영</span>':''} <b>${esc(a.title)}</b><div class="muted" style="font-size:12px">${esc(a.unit)} · 마감 ${mdw(a.due)} · ${a.total}문항</div></div><div class="acts"><button class="btn sm ghost" data-edithw="${a.id}">편집</button><button class="btn sm ghost" data-grade="${a.id}">채점표</button></div></div>`).join('')||'<div class="empty" style="padding:10px 0">아직 낸 과제가 없어요.</div>'}
 </section>
   <section class="card private"><h2>🔒 내 할일 <small>선생님만 보여요</small></h2>
     ${td.length?td.map(t=>todoRow(t,false)).join(''):'<div class="empty" style="padding:10px 0">이 수업에 연결된 할일이 없어요.</div>'}
@@ -1249,7 +1253,7 @@ async function loadAll(){
   ALL_MAKEUPS=MK.map(r=>({id:r.id,sid:N(r.student_id),date:r.date,time:r.time,subj:r.subject}));
   ALL_SCHEDULE.length=0;SC.forEach(r=>ALL_SCHEDULE.push({id:r.id,sid:N(r.student_id),dow:r.dow,time:r.time,subj:r.subject,sm:r.start_month||null,em:r.end_month||null}));
   ALL_LESSONS.length=0;LE.forEach(r=>ALL_LESSONS.push({sid:N(r.student_id),date:r.date,subj:r.subject,topic:r.topic||'',prep:r.prep||'',good:r.good||'',next:r.next||''}));
-  ASSIGN.length=0;AS.forEach(r=>ASSIGN.push({id:r.id,subj:r.subject,type:r.type,title:r.title,unit:r.unit||'',given:r.given,due:r.due,total:r.total,max:nn(r.max),nat:nn(r.nat),gn:nn(r.gn)}));
+  ASSIGN.length=0;AS.forEach(r=>ASSIGN.push({id:r.id,subj:r.subject,type:r.type,title:r.title,unit:r.unit||'',given:r.given,due:r.due,total:r.total,max:nn(r.max),nat:nn(r.nat),gn:nn(r.gn),ns:!!r.no_score}));
   for(const k in RESULTS)delete RESULTS[k];ASSIGN.forEach(a=>RESULTS[a.id]={});
   RE.forEach(r=>{(RESULTS[r.assignment_id]??={})[N(r.student_id)]={status:r.status,doneAt:localAt(r.done_at),correct:r.correct,score:nn(r.score)}});
   ALL_SCHOOL.length=0;SG.forEach(r=>ALL_SCHOOL.push({sid:N(r.student_id),term:r.term,subj:r.subject,mid:nn(r.mid),fin:nn(r.fin),perf:nn(r.perf),w_mid:nn(r.w_mid),w_fin:nn(r.w_fin),w_perf:nn(r.w_perf),avg:nn(r.avg),lv:r.lv||'',rank:r.rank,n:r.n,raw:nn(r.sem_raw),conv:r.conv??null,rg:r.rgrade??null,byStu:!!r.by_student}));
@@ -1485,7 +1489,7 @@ document.addEventListener('submit',async e=>{
     if(g('due')<g('given')){toast('마감일이 내준 날보다 빨라요');return}
     const maxC=Math.max(0,...Object.values(RESULTS[id]||{}).map(r=>r.correct??0));
     if(!(total>=1)||total<maxC){toast(`문항 수는 이미 채점된 맞은 수(${maxC})보다 작을 수 없어요`);return}
-    const row={subject:g('subj'),type:g('type'),title:g('title'),unit:g('unit'),given:g('given'),due:g('due'),total};
+    const row={subject:g('subj'),type:g('type'),title:g('title'),unit:g('unit'),given:g('given'),due:g('due'),total,no_score:fd.get('ns')==='1'};
     if(row.type==='단원평가'){row.max=+g('max')||100;row.nat=num(g('nat'));row.gn=num(g('gn'))}else{row.max=a.type==='단원평가'?null:a.max;row.nat=null;row.gn=null}
     await save(()=>DB.update('assignments',row,{id}),'과제를 고쳤어요');return}
   if(f.id==='addTargetsForm'){const ts=fd.getAll('t').map(Number);if(!ts.length){toast('추가할 학생을 골라 주세요');return}
@@ -1507,7 +1511,7 @@ document.addEventListener('submit',async e=>{
     if(!g('title')||!g('unit')){toast('제목과 단원·목차를 넣어 주세요');return}
     if(g('due')<given){toast('마감일이 내준 날보다 빨라요');return}
     if(!ts.length){toast('대상 학생을 골라 주세요');return}
-    const row={subject:subj,type:g('type'),title:g('title'),unit:g('unit'),given,due:g('due'),total:+g('total')};
+    const row={subject:subj,type:g('type'),title:g('title'),unit:g('unit'),given,due:g('due'),total:+g('total'),no_score:fd.get('ns')==='1'};
     if(row.type==='단원평가'){row.max=+g('max')||100;row.nat=num(g('nat'));row.gn=num(g('gn'))}
     let newId=null;
     const ok=await save(async()=>{const a=await DB.insert('assignments',row);newId=a.id;
