@@ -120,6 +120,8 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .mnm{display:block;width:100%;border:0;border-radius:5px;padding:3px 2px;margin:1px 0;font-size:12px;font-weight:700;color:var(--ink);background:var(--line);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mnm.영어{background:color-mix(in srgb,var(--en) 55%,var(--card))}.mnm.수학{background:color-mix(in srgb,var(--ma) 45%,var(--card))}
 .mnm sup{font-size:9px;margin-left:1px}.mx{display:flex;gap:3px;align-items:center;font-size:10px;color:var(--mute)}
+.grip{flex:none;width:28px;align-self:stretch;display:grid;place-items:center;color:var(--mute);font-size:18px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;margin-left:-6px}
+.todo.dragging{background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.15);border-radius:12px;position:relative;z-index:2}.todo.dragging .grip{cursor:grabbing}
 .wk-today{border-color:var(--deep)}
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
@@ -660,7 +662,7 @@ function tToday(){
     ${Object.values(groups).length?Object.values(groups).map(g=>`<div class="srow"><div style="min-width:0"><b>${g.time}</b> ${sTag(g.subj)}${(()=>{const tp=[...new Set(g.ids.map(i=>lessonOf(i,TODAY,g.subj)?.topic).filter(Boolean))];return `<div style="font-size:14px;margin-top:3px;${tp.length?'font-weight:600':'color:var(--mute)'}">${tp.length?tp.map(esc).join(' / '):'수업 제목 미입력'}</div>`})()}</div>
       <div class="acts">${g.ids.map(i=>`<button class="btn sm ghost" data-open="${lkey(i,TODAY,g.subj)}">${esc(stu(i).name)}${dayLessons(i,TODAY).some(x=>x.subj===g.subj&&x.extra)?' (보충)':''}</button>`).join('')}</div></div>`).join(''):'<div class="empty">오늘은 수업이 없어요.</div>'}</section>
   <section class="card private"><h2>🔒 오늘까지 할 일 <small>선생님만</small></h2>
-    ${TODOS.filter(t=>!t.done&&(!t.due||t.due<=TODAY)).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')).map(t=>todoRow(t,true)).join('')||'<div class="empty">오늘까지 할 일은 다 했어요.</div>'}
+    ${TODOS.filter(t=>!t.done&&(!t.due||t.due<=TODAY)).sort(todoOrd).map(t=>todoRow(t,true)).join('')||'<div class="empty">오늘까지 할 일은 다 했어요.</div>'}
     <button class="more" data-ttab="todos">할일 전체 보기 · 추가</button></section>
   <section class="card"><h2>채점할 것</h2>
     ${grading.length?grading.map(x=>`<div class="srow"><div>${sTag(x.a.subj)} <span class="tag type">${x.a.type}</span> <b>${esc(x.a.title)}</b><div class="muted">마감 ${mdw(x.a.due)} · 채점 대기 ${x.n}명</div></div>
@@ -1028,6 +1030,8 @@ function tSchool(){
 }
 // ===== 학생별 페이지 · 수업 페이지 · 내 할일 (선생님 전용) =====
 let TODOS=[];
+// 할일 순서: 직접 옮긴 순서(pos)가 먼저, 없으면 기한 순
+const todoOrd=(a,b)=>{const x=a.pos,y=b.pos;if(x!=null&&y!=null&&x!==y)return x-y;if(x!=null&&y==null)return -1;if(x==null&&y!=null)return 1;return (a.due||'9').localeCompare(b.due||'9')};
 let gradeFil='전체', stuDetail=null, lessonCtx=null, backTo=null, gradeHl=null, gradeBack=null, editHw=null, editBack=null, showAllHw=false;
 function tEditHw(a){
   if(!a){editHw=null;return TVIEWS[ttab]()}
@@ -1058,9 +1062,9 @@ function tEditHw(a){
 const timeOf=(sid,date,subj)=>(dayLessons(sid,date).find(x=>x.subj===subj)||{}).time||'';
 const lkey=(sid,date,subj)=>`${sid}|${date}|${subj}`;
 const todosOf=(sid,date,subj)=>TODOS.filter(t=>t.sid===sid&&t.date===date&&t.subj===subj);
-function todoRow(t,showLesson){
+function todoRow(t,showLesson,drag){
   const s=stu(t.sid), overdue=!t.done&&t.due&&t.due<TODAY;
-  return `<div class="todo${t.done?' done':''}"><button class="tick" data-todo="${t.id}" aria-pressed="${t.done}" aria-label="${t.done?'완료 취소':'완료'}">${t.done?'✓':''}</button>
+  return `<div class="todo${t.done?' done':''}" data-tid="${t.id}">${drag?'<span class="grip" aria-label="순서 옮기기" title="끌어서 순서 바꾸기">⠿</span>':''}<button class="tick" data-todo="${t.id}" aria-pressed="${t.done}" aria-label="${t.done?'완료 취소':'완료'}">${t.done?'✓':''}</button>
     <div style="flex:1"><div class="tt">${t.subj&&!s?sTag(t.subj)+' ':''}${esc(t.text)}</div><div class="muted" style="font-size:12px">${showLesson&&s&&t.date?`<a class="lk" data-open="${lkey(t.sid,t.date,t.subj)}">${esc(s.name)} ${t.subj} ${md(t.date)} 수업</a> · `:showLesson&&s?`<a class="lk" data-sdetail="${s.id}">${esc(s.name)}</a>${t.subj?' '+t.subj:''} · `:''}${t.due?`<span${overdue?' style="color:var(--bad);font-weight:700"':''}>${md(t.due)}까지</span>`:'기한 없음'}${t.done&&t.doneAt?` · ${fmtAt(t.doneAt)} 완료`:''}</div></div>
     <button class="undo" data-deltodo="${t.id}" aria-label="삭제">삭제</button></div>`;
 }
@@ -1153,6 +1157,21 @@ function tLessonPage(){
 }
 
 let todoSheet=false;
+// 할일 드래그 정렬 (손잡이 ⠿를 끌기 · 마우스와 터치 모두)
+let drag=null;
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g)return;const row=g.closest('[data-tid]'),list=row&&row.parentElement;if(!list||!list.classList.contains('dlist'))return;
+  e.preventDefault();drag={row,list,id:+row.dataset.tid,start:[...list.children].map(x=>x.dataset.tid).join(),pid:e.pointerId};row.classList.add('dragging');try{g.setPointerCapture(e.pointerId)}catch(_){}});
+document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pid)return;e.preventDefault();
+  const sibs=[...drag.list.children].filter(x=>x!==drag.row);let before=null;
+  for(const x of sibs){const r=x.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=x;break}}
+  if(before)drag.list.insertBefore(drag.row,before);else drag.list.appendChild(drag.row);
+  if(e.clientY<60)window.scrollBy(0,-12);else if(e.clientY>innerHeight-110)window.scrollBy(0,12)},{passive:false});
+const endDrag=async e=>{if(!drag||e.pointerId!==drag.pid)return;const d=drag;drag=null;d.row.classList.remove('dragging');
+  const ids=[...d.list.children].map(x=>+x.dataset.tid);if(ids.join()===d.start)return;
+  const ups=ids.map((id,i)=>({id,pos:i+1})).filter(u=>TODOS.find(t=>t.id===u.id)?.pos!==u.pos);
+  ups.forEach(u=>{const t=TODOS.find(x=>x.id===u.id);if(t)t.pos=u.pos});
+  await save(async()=>{for(const u of ups)await DB.update('teacher_todos',{pos:u.pos},{id:u.id})},'순서를 바꿨어요')};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 const ovl=document.body.appendChild(document.createElement('div'));
 function overlay(){
   if(!(role==='teacher'&&!preview&&ttab==='todos'&&!lessonCtx&&editHw==null&&!(ttab==='students'&&stuDetail!=null))){todoSheet=false;return ''}
@@ -1171,7 +1190,7 @@ function tTodos(){
   const groups=[['기한 지남',open.filter(t=>t.due&&t.due<TODAY)],['오늘',open.filter(t=>t.due===TODAY)],['다가오는',open.filter(t=>t.due&&t.due>TODAY)],['기한 없음',open.filter(t=>!t.due)]];
   const done=TODOS.filter(t=>t.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||'')).slice(0,10);
   return `<div class="head"><h1>🔒 내 할일</h1><div class="sub">선생님만 보여요 · 남은 할일 ${open.length}개 · 오른쪽 아래 +로 추가</div></div>
-  ${groups.filter(([,xs])=>xs.length).map(([k,xs])=>`<section class="card private"><h2>${k} <small>${xs.length}개</small></h2>${xs.sort(byDue).map(t=>todoRow(t,true)).join('')}</section>`).join('')||'<section class="card"><div class="empty">남은 할일이 없어요.</div></section>'}
+  ${groups.filter(([,xs])=>xs.length).map(([k,xs])=>`<section class="card private"><h2>${k} <small>${xs.length}개</small></h2><div class="dlist">${xs.sort(todoOrd).map(t=>todoRow(t,true,true)).join('')}</div></section>`).join('')||'<section class="card"><div class="empty">남은 할일이 없어요.</div></section>'}
   ${done.length?`<details class="card"><summary><b>완료한 할일</b> <span class="muted">최근 ${done.length}개</span></summary>${done.map(t=>todoRow(t,true)).join('')}</details>`:''}
   <div style="height:72px"></div>`;
 }
@@ -1234,7 +1253,7 @@ async function loadAll(){
   for(const k in RESULTS)delete RESULTS[k];ASSIGN.forEach(a=>RESULTS[a.id]={});
   RE.forEach(r=>{(RESULTS[r.assignment_id]??={})[N(r.student_id)]={status:r.status,doneAt:localAt(r.done_at),correct:r.correct,score:nn(r.score)}});
   ALL_SCHOOL.length=0;SG.forEach(r=>ALL_SCHOOL.push({sid:N(r.student_id),term:r.term,subj:r.subject,mid:nn(r.mid),fin:nn(r.fin),perf:nn(r.perf),w_mid:nn(r.w_mid),w_fin:nn(r.w_fin),w_perf:nn(r.w_perf),avg:nn(r.avg),lv:r.lv||'',rank:r.rank,n:r.n,raw:nn(r.sem_raw),conv:r.conv??null,rg:r.rgrade??null,byStu:!!r.by_student}));
-  TODOS=TD.map(r=>({id:r.id,sid:N(r.student_id),date:r.lesson_date,subj:r.subject,text:r.text,due:r.due,done:r.done,doneAt:localAt(r.done_at)}));
+  TODOS=TD.map(r=>({id:r.id,sid:N(r.student_id),date:r.lesson_date,subj:r.subject,text:r.text,due:r.due,done:r.done,doneAt:localAt(r.done_at),pos:r.pos??null}));
   if(!stu(schoolSid))schoolSid=STUDENTS[0]?.id??null;
 }
 // 저장 → 다시 불러오기 → 화면 갱신. 실패하면 이유를 보여 줘요
