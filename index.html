@@ -114,7 +114,7 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .wk-today{border-color:var(--deep)}
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
-.btab td:first-child{min-width:74px}.btab input,.btab select{width:100%;min-width:52px;padding:8px 6px;font-size:15px}.btab tr.muted td{opacity:.55}
+.btab td:first-child{min-width:64px}.btab input,.btab select{width:100%;min-width:50px;padding:8px 6px;font-size:15px}.btab tr.muted td{opacity:.55}
 .head .greet{margin:4px 0 0;font-size:16px;font-weight:500;color:var(--mute);line-height:1.4}
 .memo{padding:10px 0;border-bottom:1px solid var(--line)}.memo .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .memo .mt{white-space:pre-wrap;word-break:break-word;margin-top:6px;font-size:15px;line-height:1.5}
@@ -528,7 +528,7 @@ function school(){
     return `<section class="card"><div class="rowtop"><h2 style="margin:0">${sTag(r.subj)} ${term}${r.byStu?' <i class="b ex">내가 입력 · 확인 전</i>':''}</h2>
       <span class="lv${r.lv||r.rg?'':' none'}">${[r.lv?esc(r.lv)+(/^\d$/.test(r.lv)?'등급':''):'',r.rg?r.rg+'등급':''].filter(Boolean).join(' · ')||'등급 미정'}</span></div>
       ${r.mid==null&&r.fin==null&&r.perf==null&&r.raw!=null?`<div class="stats" style="margin-top:12px;grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><b>${r.raw}</b><span>학기 원점수</span></div><div class="stat"><b>${esc(r.lv)||'–'}</b><span>성취도</span></div>${r.term.startsWith('고')?`<div class="stat"><b>${r.rg??'–'}</b><span>등급</span></div>`:`<div class="stat"><b>${r.conv??'–'}</b><span>환산점수</span></div>`}</div>`:`<div class="stats" style="margin-top:12px;grid-template-columns:repeat(4,minmax(0,1fr))"><div class="stat"><b>${r.mid??'–'}</b><span>중간고사</span></div><div class="stat"><b>${r.fin??'–'}</b><span>기말고사</span></div><div class="stat"><b>${r.perf??'–'}</b><span>수행평가</span></div><div class="stat"><b>${me??'–'}</b><span>지필 평균</span></div></div>`}
-      ${r.avg!=null&&me!=null?`<div class="cmp" style="grid-template-columns:64px 1fr 48px;margin-top:12px"><span>지필 평균</span><div class="b" style="width:${me}%;background:${col(r.subj)}"></div><span class="v">${me}</span>
+      ${r.avg!=null&&me!=null?`<div class="cmp" style="grid-template-columns:64px 1fr 48px;margin-top:12px"><span>${r.mid==null&&r.fin==null?'내 점수':'지필 평균'}</span><div class="b" style="width:${me}%;background:${col(r.subj)}"></div><span class="v">${me}</span>
         <span>학교 평균</span><div class="b" style="width:${r.avg}%"></div><span class="v">${r.avg}</span></div>
         <p class="muted" style="margin:6px 0 0">학교 평균보다 <b style="color:var(--ink)">${Math.abs(d).toFixed(1)}점 ${d>=0?'높아요':'낮아요'}</b></p>`:''}
       ${wTxt(r)?`<div class="row" style="border:0;padding-bottom:0"><span>반영비율</span><b style="font-weight:600">${wTxt(r)}</b></div>
@@ -867,12 +867,13 @@ function bulkCard(sid,who){
       <td><select name="b${i}_lv"${lock?' disabled':''}>${['','A','B','C','D','E','P'].map(v=>`<option${v===(r.lv||'')?' selected':''}>${v}</option>`).join('')}</select></td>
       ${hi?`<td><select name="b${i}_rg"${lock?' disabled':''}>${['',...Array.from({length:gradeSys(sid)},(_,k)=>k+1)].map(v=>`<option${String(v)===String(r.rg??'')?' selected':''}>${v}</option>`).join('')}</select></td>`
         :`<td><input name="b${i}_cv" type="number" min="0" max="9" inputmode="numeric" value="${r.conv??''}"${lock?' disabled':''}></td>`}
-      <td><input name="b${i}_raw" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.raw??''}"${lock?' disabled':''}></td></tr>`};
+      <td><input name="b${i}_raw" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.raw??''}"${lock?' disabled':''}></td>
+      <td><input name="b${i}_avg" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.avg??''}"${lock?' disabled':''}></td></tr>`};
   const n=names.length;
   return `<details class="card"${bulkTerm?' open':''}><summary><b>통지표로 한 번에 입력</b> <span class="muted" style="font-size:13px">한 학기 전 과목</span></summary>
     <form id="bulkForm" data-sid="${sid}" data-who="${who}" data-n="${n+2}" style="margin-top:12px">
       <label class="fl">학기<select name="term" data-bulkterm="1">${terms.map(t=>`<option${t===bt?' selected':''}>${t}</option>`).join('')}</select></label>
-      <div style="overflow-x:auto;margin-top:10px"><table class="btab"><thead><tr><th>과목</th><th>성취도</th><th>${hi?`등급<small style="font-weight:400">(${gradeSys(sid)}등급제)</small>`:'환산'}</th><th>원점수</th></tr></thead>
+      <div style="overflow-x:auto;margin-top:10px"><table class="btab"><thead><tr><th>과목</th><th>성취도</th><th>${hi?`등급<small style="font-weight:400">(${gradeSys(sid)}등급제)</small>`:'환산'}</th><th>점수</th><th>평균</th></tr></thead>
       <tbody>${names.map((nm,i)=>row(nm,i,!base.includes(nm))).join('')}${row('',n,true)}${row('',n+1,true)}</tbody></table></div>
       <p class="muted" style="font-size:13px;margin:8px 0">빈칸이거나 0점·성취도 없음인 과목은 저장하지 않아요.</p>
       <button class="btn full">이 학기 저장</button></form></details>`;
@@ -1307,11 +1308,11 @@ document.addEventListener('submit',async e=>{
     if(mine&&preview){toast('미리보기에서는 입력할 수 없어요');return}
     const rows=[];let skipped=0, bad='';
     for(let i=0;i<n;i++){const el=k=>f.elements['b'+i+'_'+k];if(!el('name'))continue;const nm=(el('name').value||'').trim().slice(0,20);
-      const lv=el('lv')?.value||'', cv=el('cv')?(el('cv').value===''?null:+el('cv').value):undefined, rg=el('rg')?(el('rg').value===''?null:+el('rg').value):undefined, raw=el('raw')?.value===''?null:+el('raw').value;
+      const lv=el('lv')?.value||'', cv=el('cv')?(el('cv').value===''?null:+el('cv').value):undefined, rg=el('rg')?(el('rg').value===''?null:+el('rg').value):undefined, raw=el('raw')?.value===''?null:+el('raw').value, av=el('avg')?(el('avg').value===''?null:+el('avg').value):undefined;
       if(!nm||(!lv&&!raw&&!rg))continue;
-      if(raw!=null&&(raw<0||raw>100)){bad=nm+' 원점수는 0~100';break}if(cv!=null&&cv!==undefined&&(cv<0||cv>9||!Number.isInteger(cv))){bad=nm+' 환산점수는 0~9 정수';break}
+      if(raw!=null&&(raw<0||raw>100)){bad=nm+' 점수는 0~100';break}if(av!=null&&av!==undefined&&(av<0||av>100)){bad=nm+' 평균은 0~100';break}if(cv!=null&&cv!==undefined&&(cv<0||cv>9||!Number.isInteger(cv))){bad=nm+' 환산점수는 0~9 정수';break}
       const ex=ALL_SCHOOL.find(x=>x.sid===sid&&x.term===term&&x.subj===nm);if(mine&&ex&&!ex.byStu){skipped++;continue}
-      rows.push({student_id:U(sid),term,subject:nm,lv,sem_raw:raw,by_student:mine,...(cv!==undefined?{conv:cv}:{}),...(rg!==undefined?{rgrade:rg}:{})})}
+      rows.push({student_id:U(sid),term,subject:nm,lv,sem_raw:raw,by_student:mine,...(cv!==undefined?{conv:cv}:{}),...(rg!==undefined?{rgrade:rg}:{}),...(av!==undefined?{avg:av}:{})})}
     if(bad){toast(bad+'로 넣어 주세요');return}
     if(!rows.length){toast(skipped?'선생님이 확인한 과목만 있어서 바꿀 게 없어요':'입력한 과목이 없어요');return}
     bulkTerm=term;
