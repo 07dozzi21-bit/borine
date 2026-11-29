@@ -909,7 +909,8 @@ function nsForm(sid,who){const ns=ALL_NS[sid]||{}, lock=who==='student'&&ns.stud
       ${f('pct','석차백분율 (%)',ns.pct)}<span></span>
       ${f('rank','학년석차',ns.rank)}${f('rank_n','학년 인원',ns.rank_n)}
       <button class="btn full"${lock?' disabled':''}>저장</button></form></details>`}
-function nsCard(sid){const ns=ALL_NS[sid];if(!ns)return '';const sem=ns.sem_scores||{}, ts=levelTerms(sid).filter(t=>sem[t]!=null&&sem[t]!=='');
+function nsCard(sid){const ns0=ALL_NS[sid];if(!ns0)return '';const f2=v=>v==null||v===''?null:(Math.round(+v*100)/100).toFixed(2);
+  const ns={...ns0,total:f2(ns0.total),subj_score:f2(ns0.subj_score),att:f2(ns0.att),act:f2(ns0.act),pct:f2(ns0.pct),sem_scores:Object.fromEntries(Object.entries(ns0.sem_scores||{}).map(([k,v])=>[k,f2(v)]))};const sem=ns.sem_scores||{}, ts=levelTerms(sid).filter(t=>sem[t]!=null&&sem[t]!=='');
   const it=(l,a,m)=>a!=null?`<div class="stat"><b>${a}${m?`<small style="font-size:12px;font-weight:500"> / ${m}</small>`:''}</b><span>${l}</span></div>`:'';
   return `<section class="card"><h2>내신점수${ns.admit_year?` <small>${ns.admit_year} 입시</small>`:''}${ns.byStu?' <i class="b ex">'+(role==='student'&&!preview?'내가 입력 · 확인 전':'학생 입력')+'</i>':''}</h2>
     <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">${it('총점',ns.total,ns.total_max)}${it('석차백분율',ns.pct!=null?ns.pct+'%':null)}${it('학년석차',ns.rank,ns.rank_n?ns.rank_n+'명':null)}</div>
