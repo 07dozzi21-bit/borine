@@ -860,8 +860,8 @@ function mockList(xs,who){
       ${who==='teacher'?`${x.byStu?`<button class="btn sm" data-okmock="${x.id}">확인</button>`:''}<button class="btn sm ghost" data-editmock="${x.id}">수정</button><button class="btn sm danger" data-delmock="${x.id}">${armed==='mx'+x.id?'정말?':'×'}</button>`
        :who==='student'&&x.byStu&&!preview?`<button class="btn sm ghost" data-editmymock="${x.id}">수정</button><button class="btn sm danger" data-delmymock="${x.id}">${armed==='mx'+x.id?'정말?':'×'}</button>`:''}</div>`).join('')}</div>`).join('');
 }
-let mockMetric='raw';
-const MOCK_MET={raw:['원점수',0,100],pct:['백분위',0,100],std:['표준점수',null,null],grade:['등급',1,9]};
+let mockMetric='grade';
+const MOCK_MET={grade:['등급',1,9],raw:['원점수',0,100],pct:['백분위',0,100],std:['표준점수',null,null]};
 function mockAnalysis(xs){const labels=[...new Set(xs.map(mockLabel))];
   const subs=[...new Set(xs.map(x=>x.subj))].sort(subjSort);if(!subs.length)return '';
   const items=subs.map(s=>{const rs=labels.map(l=>xs.find(x=>x.subj===s&&mockLabel(x)===l)).filter(Boolean);
