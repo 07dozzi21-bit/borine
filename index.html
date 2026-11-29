@@ -111,6 +111,15 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .rule{display:flex;gap:12px;align-items:flex-start;padding:8px 0}.rule .no{flex:none;width:30px;height:30px;border-radius:50%;background:var(--priv);color:var(--card);font-weight:800;display:flex;align-items:center;justify-content:center}
 .rule b{display:block;line-height:1.35}.rule p{margin:3px 0 0;font-size:14px;line-height:1.5;color:var(--mute)}
 .motto-s{margin:0 0 6px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--priv) 10%,transparent);color:var(--priv);font-weight:800}
+.mtab{border-collapse:separate;border-spacing:2px;width:100%;min-width:640px;table-layout:fixed;font-size:12px}
+.mtab th{font-weight:700;color:var(--mute);padding:4px 2px;text-align:center;white-space:nowrap;font-size:11px}
+.mtab tr.wk th{background:var(--soft);color:var(--ink);border-radius:6px;padding:6px 2px}.mtab tr.wk th:first-child{width:74px}
+.mtab th.tl{text-align:left;padding-left:4px}.mtab th.tl small{display:block;font-weight:500;font-size:10px}
+.mtab td{vertical-align:top;padding:2px;background:var(--soft);border-radius:6px;height:30px}
+.mtab td.out{opacity:.35}.mtab td.today,.mtab th.today{outline:2px solid var(--priv);outline-offset:-2px}
+.mnm{display:block;width:100%;border:0;border-radius:5px;padding:3px 2px;margin:1px 0;font-size:12px;font-weight:700;color:var(--ink);background:var(--line);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnm.영어{background:color-mix(in srgb,var(--en) 55%,var(--card))}.mnm.수학{background:color-mix(in srgb,var(--ma) 45%,var(--card))}
+.mnm sup{font-size:9px;margin-left:1px}.mx{display:flex;gap:3px;align-items:center;font-size:10px;color:var(--mute)}
 .wk-today{border-color:var(--deep)}
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
@@ -715,7 +724,7 @@ function tStudents(){
 }
 
 function tLessons(){
-  const seg=`<div class="seg">${[['log','일간'],['week','주간'],['sched','정규 시간표']].map(([k,l])=>`<button data-lmode="${k}" aria-pressed="${lMode===k}">${l}</button>`).join('')}</div>`;
+  const seg=`<div class="seg">${[['log','일간'],['week','주간'],['month','월간'],['sched','정규 시간표']].map(([k,l])=>`<button data-lmode="${k}" aria-pressed="${lMode===k}">${l}</button>`).join('')}</div>`;
   if(lMode==='sched'){
     const rows=[...ALL_SCHEDULE].filter(s=>stu(s.sid)).sort((a,b)=>((a.dow+6)%7)-((b.dow+6)%7)||a.time.localeCompare(b.time));
     return `<div class="head"><h1>수업</h1></div>${seg}
@@ -733,6 +742,24 @@ function tLessons(){
   const lrow=(o,day)=>{const l=lessonOf(o.sid,day,o.subj)||{},td=todosOf(o.sid,day,o.subj).filter(t=>!t.done).length;
     return `<button class="lrow" data-open="${lkey(o.sid,day,o.subj)}"><span class="d">${o.time}</span><span style="flex:1;text-align:left;min-width:0"><b>${esc(stu(o.sid).name)}</b> ${sTag(o.subj)}${exTag(o)} <span class="muted">${esc(l.topic||'')}</span></span>
       <span class="badges">${l.good?'<i class="b ok">피드백 ✓</i>':''}${td?`<i class="b todo">할일 ${td}</i>`:''}</span></button>`};
+  if(lMode==='month'){const d0=D(logDate), y=d0.getFullYear(), mo=d0.getMonth(), first=`${y}-${String(mo+1).padStart(2,'0')}-01`, last=add(`${mo===11?y+1:y}-${String(mo===11?1:mo+2).padStart(2,'0')}-01`,-1);
+    const weeks=[];for(let w=monday(first);w<=last;w=add(w,7))weeks.push(w);
+    const sunUsed=weeks.some(w=>occurrences(add(w,6)).length), ND=sunUsed?7:6;
+    const pick=(day,i)=>{if(D(day).getDay()===0)return [];const sl=(D(day).getDay()===6?SAT_SLOTS:WD_SLOTS)[i];return sl?occurrences(day).filter(o=>o.time===sl[0]):[]};
+    const extra=day=>{if(D(day).getDay()===0)return occurrences(day);const set=new Set((D(day).getDay()===6?SAT_SLOTS:WD_SLOTS).map(x=>x[0]));return occurrences(day).filter(o=>!set.has(o.time))};
+    const nm=(o,day)=>`<button class="mnm ${o.subj}" data-open="${lkey(o.sid,day,o.subj)}" title="${esc(stu(o.sid).name)} ${o.subj} ${o.time}">${esc(shortName(stu(o.sid).name))}${o.extra?'<sup>보</sup>':''}</button>`;
+    const cell=(day,os)=>`<td class="${day.slice(0,7)!==first.slice(0,7)?'out':''}${day===TODAY?' today':''}">${os.map(o=>nm(o,day)).join('')}</td>`;
+    let total=0;
+    const blocks=weeks.map((w,wi)=>{const days=[...Array(ND).keys()].map(k=>add(w,k)), ex=days.map(extra), hasEx=ex.some(x=>x.length);
+      days.forEach(d=>{if(d.slice(0,7)===first.slice(0,7))total+=occurrences(d).length});
+      return `<tr class="wk"><th>${wi+1}주차</th>${days.map(d=>`<th class="${d===TODAY?'today':''}">${mdw(d)}</th>`).join('')}</tr>
+      ${WD_SLOTS.map(([t,l],i)=>`<tr><th class="tl">${l}<small>${SAT_SLOTS[i]?' / 토 '+SAT_SLOTS[i][1]:''}</small></th>${days.map(d=>cell(d,pick(d,i))).join('')}</tr>`).join('')}
+      ${hasEx?`<tr><th class="tl">그 외</th>${days.map((d,k)=>`<td class="${d.slice(0,7)!==first.slice(0,7)?'out':''}">${ex[k].map(o=>`<div class="mx">${o.time} ${nm(o,d)}</div>`).join('')}</td>`).join('')}</tr>`:''}`}).join('');
+    return `<div class="head"><h1>수업</h1></div>${seg}
+    <section class="card"><div class="nav"><button data-lmonth="-1" aria-label="지난달">‹</button><b>${y}년 ${mo+1}월 과외 일정</b><button data-lmonth="1" aria-label="다음 달">›</button></div>
+      <p class="muted" style="margin:0">이 달 수업 ${total}개 · 이름을 누르면 그 수업 페이지 · <sup>보</sup> 보충수업${first.slice(0,7)!==TODAY.slice(0,7)?' · <button class="undo" data-ltoday="1" style="padding:0">이번 달로</button>':''}</p></section>
+    <section class="card" style="padding:10px"><div class="scroll"><table class="mtab"><tbody>${blocks}</tbody></table></div></section>`;
+  }
   if(lMode==='week'){const m0=monday(logDate), days=[0,1,2,3,4,5,6].map(i=>add(m0,i)), occs=days.map(d=>[d,occurrences(d)]), n=occs.reduce((x,[,o])=>x+o.length,0);
     return `<div class="head"><h1>수업</h1></div>${seg}
     <section class="card"><div class="nav"><button data-lstep="-7" aria-label="지난주">‹</button><b>${mdw(m0)} – ${mdw(days[6])}</b><button data-lstep="7" aria-label="다음 주">›</button></div>
@@ -1525,6 +1552,7 @@ document.addEventListener('click',async e=>{
   if(d.delsched){await save(()=>DB.remove('schedules',{id:+d.delsched}));return}
   if(d.lmode){lMode=d.lmode;render();return}
   if(d.ltoday){logDate=TODAY;render();return}
+  if(d.lmonth){const x=D(logDate);x.setDate(1);x.setMonth(x.getMonth()+(+d.lmonth));logDate=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-01`;render();return}
   if(d.lstep){logDate=add(logDate,+d.lstep);render();return}
   if(d.hwv){hwView=d.hwv;render();return}
   if(d.grade){editHw=null;gradeBack=lessonCtx?{kind:'lesson',ctx:lessonCtx,back:backTo}:(ttab==='students'&&stuDetail!=null)?{kind:'detail',sid:stuDetail}:ttab==='today'?{kind:'today'}:null;
