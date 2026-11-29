@@ -885,6 +885,8 @@ function mockChart(xs){const labels=[...new Set(xs.map(mockLabel))];if(labels.le
   return `<section class="card"><h2>변화 추이${key==='grade'?' <small>위로 갈수록 좋은 등급</small>':''}</h2>${seg}
     ${key==='grade'?lineChart(subs2.map(s=>({color:SUBJ_COL(s),labels:false,values:vv(s)})),short2,{min:1,max:9,unit:''}).replace(/>(\d)<\/text>/g,(m,d)=>'>'+(10-+d)+'등급</text>'):lineChart(subs2.map(s=>({color:SUBJ_COL(s),labels:true,values:vv(s)})),short2,{min:lo,max:hi,unit:''})}
     <div class="legend">${subs2.map(s=>`<span><i style="background:${SUBJ_COL(s)}"></i>${esc(s)}</span>`).join('')}</div></section>`}
+let mockSel=null;
+const MOCK_SUBJ=['국어','수학','영어','통합사회','통합과학'];
 function mockBulk(sid,who){const d=D(TODAY), sel=mockSel||{y:d.getFullYear(),m:d.getMonth()+1,kind:'학평'}, lockAll=who==='student'&&preview;
   const ex=ALL_MOCK.filter(x=>x.sid===sid&&x.y===sel.y&&x.m===sel.m&&x.kind===sel.kind);
   const row=(nm,i)=>{const r=ex.find(x=>x.subj===nm)||{}, lock=lockAll||(who==='student'&&r.id&&!r.byStu), dis=lock?' disabled':'';
