@@ -164,7 +164,7 @@ tr.hl td{background:color-mix(in srgb,var(--en) 18%,transparent)}
 .rchips input:focus-visible+span{outline:3px solid var(--en);outline-offset:2px}
 .slots{border-collapse:separate;border-spacing:2px;width:100%;min-width:290px;table-layout:fixed}
 .slots th{font-size:11px;color:var(--mute);font-weight:700;padding:2px;text-align:center;border:0;white-space:nowrap}
-.slots th:first-child{width:32px}.slots th.sat{width:34px;border-left:2px solid var(--line)}
+.slots th.sat{border-left:2px solid var(--line)}
 .slots td{padding:0;border:0;height:40px}
 .sc{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);cursor:pointer;padding:1px;display:grid;place-content:center;line-height:1.1;overflow:hidden}
 .sc b{font-size:12px}.sc small{font-size:9px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -185,6 +185,24 @@ tr.hl td{background:color-mix(in srgb,var(--en) 18%,transparent)}
 .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabbar button[aria-current=page]{color:var(--ink);font-weight:700}
 .tabbar button[aria-current=page] svg{stroke-width:2.3}
+@media(min-width:900px){
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 calc(232px + env(safe-area-inset-left))}
+  .tabbar{top:0;bottom:0;right:auto;width:232px;display:flex;flex-direction:column;gap:2px;border-top:0;border-right:1px solid var(--line);padding:22px 14px;backdrop-filter:none;background:var(--card)}
+  .tabbar::before{content:"보리네";font-weight:900;font-size:22px;color:var(--priv);padding:4px 14px 18px}
+  .tabbar button{display:flex;align-items:center;gap:12px;font-size:15px;min-height:46px;padding:0 14px;border-radius:12px;text-align:left}
+  .tabbar button:hover{background:var(--soft)}
+  .tabbar button[aria-current=page]{background:var(--soft)}
+  .tabbar svg{width:22px;height:22px}
+  .wrap{max-width:1080px;padding:14px 36px 48px}
+  .toast{bottom:28px;left:calc(50% + 116px)}
+  .fab{bottom:32px;right:32px}
+  .head h1{font-size:28px}
+  .split{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:24px;align-items:start}
+  .split-l{position:sticky;top:0;max-height:100vh;overflow:auto;padding-bottom:20px}
+  .split-r [data-sback]{display:none}
+  .lrow.sel{background:var(--soft);border-radius:12px}
+}
+@media(min-width:1180px){.wrap{max-width:1280px}}
 @media(prefers-reduced-motion:no-preference){.view{animation:fade .18s ease-out}@keyframes fade{from{opacity:0;transform:translateY(4px)}}}
 </style>
 </head>
@@ -232,7 +250,7 @@ function slotGrid(ctx){ // ctx: 'reg' 등록 / 숫자 학생 / 'all' 전체 시�
     const m=mine(d,t), xs=others(d,t);
     if(xs.length&&!m) return `<td><button type="button" class="sc taken" disabled aria-label="${DOW[d]} ${t} 다른 학생 수업">${names(xs)}</button></td>`;
     return `<td><button type="button" class="sc ${m}" data-slot="${ctx}|${d}|${t}" aria-label="${DOW[d]} ${t} ${m||'없음'}"><b>${m}</b></button></td>`};
-  return `<div class="scroll"><table class="slots"><thead><tr><th></th>${[1,2,3,4,5].map(d=>`<th>${DOW[d]}</th>`).join('')}<th class="sat" colspan="2">토</th></tr></thead><tbody>
+  return `<div class="scroll"><table class="slots"><colgroup><col style="width:32px"><col><col><col><col><col><col style="width:40px"><col></colgroup><thead><tr><th></th>${[1,2,3,4,5].map(d=>`<th>${DOW[d]}</th>`).join('')}<th class="sat" colspan="2">토</th></tr></thead><tbody>
     ${WD_SLOTS.map(([t,l],i)=>`<tr><th>${l}</th>${[1,2,3,4,5].map(d=>cell(d,t)).join('')}<th class="sat">${SAT_SLOTS[i][1]}</th>${cell(6,SAT_SLOTS[i][0])}</tr>`).join('')}
   </tbody></table></div>`;
 }
@@ -254,6 +272,10 @@ const TERM_ORDER=['중1-1','중1-2','중2-1','중2-2','중3-1','중3-2','고1-1'
 let role=null, preview=false, curSid=null, pick=null, pin='', shake=false;
 let A=[],SCHEDULE=[],LESSONS=[],SCHOOL=[],TERMS=[],ME={},MOCK=[],ALL_MOCK=[],schoolMode='school',ALL_NS={},bulkTerm=null;
 let tab='home', hwMode='day', hwDate=TODAY, gTab='borine', gPer='전체', gSubs={영어:true,수학:true}, rDate=TODAY, term=null;
+// 넓은 화면(노트북·가로 태블릿)에서 학생 탭은 목록|학생 페이지를 나란히
+const WIDE_Q=window.matchMedia?matchMedia('(min-width:1180px)'):null;
+const isWide=()=>!!(WIDE_Q&&WIDE_Q.matches);
+if(WIDE_Q&&WIDE_Q.addEventListener)WIDE_Q.addEventListener('change',()=>{try{render()}catch(_){}});
 let showPastList=false, ttab='today', lMode='log', logDate=TODAY, hwView='list', gradeId=null, schoolSid=null, armed=null;
 function load(sid){
   const s=stu(sid)||{id:sid,name:'',school:'',grade:'',subjects:[]}; curSid=sid; ME={...s,teacher:TEACHER.name};
@@ -686,7 +708,7 @@ function tStudents(){
   <div class="chips">${['전체',...GRADES.filter(g=>STUDENTS.some(x=>x.grade===g)),...(STUDENTS.some(x=>!GRADES.includes(x.grade))?['기타']:[])].map(g=>{const n=g==='전체'?STUDENTS.length:g==='기타'?STUDENTS.filter(x=>!GRADES.includes(x.grade)).length:STUDENTS.filter(x=>x.grade===g).length;
     return `<button class="chip" data-gfil="${g}" aria-pressed="${gradeFil===g}">${g} ${n}</button>`}).join('')}</div>
   <section class="card"><h2>학생 목록 <small>${gradeFil==='전체'?'':gradeFil}</small></h2>    ${STUDENTS.filter(x=>gradeFil==='전체'||(gradeFil==='기타'?!GRADES.includes(x.grade):x.grade===gradeFil)).sort((a,b)=>gIdx(a.grade)-gIdx(b.grade)||a.name.localeCompare(b.name,'ko')).map(s=>{const td=TODOS.filter(t=>t.sid===s.id&&!t.done).length, nx=(()=>{for(let i=0;i<8;i++){const d=add(TODAY,i);const o=dayLessons(s.id,d).filter(x=>!(i===0&&x.time<=NOW_TIME))[0];if(o)return {d,...o}}})();
-      return `<button class="lrow" data-sdetail="${s.id}"><span style="flex:1;text-align:left"><b>${esc(s.name)}</b> <span class="muted">${esc(s.grade)}</span>
+      return `<button class="lrow${stuDetail===s.id?' sel':''}" data-sdetail="${s.id}"><span style="flex:1;text-align:left"><b>${esc(s.name)}</b> <span class="muted">${esc(s.grade)}</span>
       <span style="display:block;font-size:13px;color:var(--mute)">${s.subjects.join('·')}${nx?` · 다음 수업 ${mdw(nx.d)} ${nx.time} ${nx.subj}`:''}</span></span>
       <span class="badges">${td?`<i class="b todo">할일 ${td}</i>`:''}</span><span aria-hidden="true" style="color:var(--mute)">›</span></button>`}).join('')}</section>
 `;
@@ -1261,7 +1283,7 @@ function render(){
   queueMicrotask(()=>{const h=overlay();if(ovl.innerHTML!==h)ovl.innerHTML=h});
   if(!role){view.innerHTML=login();bar.hidden=true;return}
   bar.hidden=false;
-  if(role==='teacher'&&!preview){view.innerHTML=editHw!=null?tEditHw(ASSIGN.find(x=>x.id===editHw)):lessonCtx?tLessonPage():(ttab==='students'&&stuDetail!=null)?tStudentDetail(stuDetail):TVIEWS[ttab]();bar.style.setProperty('--n',7);bar.innerHTML=tabsHtml(TTABS,ttab,'ttab');return}
+  if(role==='teacher'&&!preview){view.innerHTML=editHw!=null?tEditHw(ASSIGN.find(x=>x.id===editHw)):lessonCtx?tLessonPage():(ttab==='students'&&isWide())?`<div class="split"><div class="split-l">${tStudents()}</div><div class="split-r">${stuDetail!=null&&stu(stuDetail)?tStudentDetail(stuDetail):'<div class="card empty" style="margin-top:62px">왼쪽에서 학생을 고르세요.</div>'}</div></div>`:(ttab==='students'&&stuDetail!=null)?tStudentDetail(stuDetail):TVIEWS[ttab]();bar.style.setProperty('--n',7);bar.innerHTML=tabsHtml(TTABS,ttab,'ttab');return}
   load(curSid);bar.style.setProperty('--n',6);
   view.innerHTML=(preview?`<div class="pv"><span>미리보기 · ${esc(ME.name)} 학생 화면</span><button data-endpreview="1">선생님 화면으로</button></div>`:'')+(sLesson?sLessonPage():{home,rules,lesson,homework,grades,my}[tab]());
   bar.innerHTML=tabsHtml(TABS,tab,'tab');
