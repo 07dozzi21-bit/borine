@@ -115,6 +115,7 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
 .btab td:first-child{min-width:74px}.btab input,.btab select{width:100%;min-width:52px;padding:8px 6px;font-size:15px}.btab tr.muted td{opacity:.55}
+.head .greet{margin:4px 0 0;font-size:16px;font-weight:500;color:var(--mute);line-height:1.4}
 .memo{padding:10px 0;border-bottom:1px solid var(--line)}.memo .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .memo .mt{white-space:pre-wrap;word-break:break-word;margin-top:6px;font-size:15px;line-height:1.5}
 .tag.mc{background:var(--soft);color:var(--ink)}.tag.mc.방학{background:#e3efe8;color:#00462A}.tag.mc.특이사항{background:#fde8e6;color:#b3261e}
@@ -377,7 +378,7 @@ function home(){
   const n=nextLesson(), dd=n?diff(n.day,TODAY):0;
   const todo=A.filter(a=>a.status==='todo'&&D(a.given)<=D(TODAY)&&(a.type==='숙제평가'||a.due>=TODAY)).sort((a,b)=>a.due.localeCompare(b.due));
   const lastFb=LESSONS.find(l=>l.good);
-  return `<div class="head"><div class="sub">${mdw(TODAY)}</div><h1>${esc(ME.name)}님, ${esc(greetFor(curSid))}</h1></div>${installCard()}
+  return `<div class="head"><div class="sub">${mdw(TODAY)}</div><h1>${esc(ME.name)}님,</h1><p class="greet">${esc(greetFor(curSid))}</p></div>${installCard()}
   <section class="card"><h2>다음 수업</h2>${!n?'<div class="empty">예정된 수업이 없어요.</div>':`
     <button class="next lbtn" data-slesson="${n.day}|${n.subj}"><div class="when"><b>${n.time}</b><span>${dd===0?'오늘':dd===1?'내일':mdw(n.day)}</span></div>
     <div style="flex:1;text-align:left"><span class="tag ${n.subj}">${n.subj}</span><div style="font-weight:700;margin-top:4px">${esc(n.topic||'수업 내용 준비 중')}</div>
