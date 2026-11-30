@@ -123,6 +123,8 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .grip{flex:none;width:28px;align-self:stretch;display:grid;place-items:center;color:var(--mute);font-size:18px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;margin-left:-6px}
 .todo.dragging{background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.15);border-radius:12px;position:relative;z-index:2}.todo.dragging .grip{cursor:grabbing}
 .tag.ns{background:var(--soft);color:var(--mute);border:1px dashed var(--line)}
+.sc.me{border:2.5px solid var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.18);font-size:14px;position:relative;z-index:1}
+.sc.other{opacity:.5;border-color:transparent}
 .wk-today{border-color:var(--deep)}
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
@@ -269,7 +271,11 @@ let selSlot=null;
 function slotGrid(ctx,ymArg){ // ctx: 'reg' 등록 / 숫자 학생 / 'all' 전체 시간표(편집) / 'v:학생' 학생이 보는 읽기 전용
   const SA=schedAt(ymArg||(ctx==='all'?schedYM:CUR_YM));
   if(typeof ctx==='string'&&ctx.startsWith('v:')){const sid=+ctx.slice(2);
-    const c=(d,t)=>{const m=SA.find(x=>x.sid===sid&&x.dow===d&&x.time===t)?.subj||'';return `<td><div class="sc ${m}" aria-label="${DOW[d]} ${t} ${m||'없음'}"><b>${m}</b></div></td>`};
+    const busy=BUSY[ymArg||CUR_YM]||[];
+    const c=(d,t)=>{const m=SA.find(x=>x.sid===sid&&x.dow===d&&x.time===t)?.subj||'';
+      if(m)return `<td><div class="sc ${m} me" aria-label="${DOW[d]} ${t} 내 ${m} 수업"><b>${m}</b></div></td>`;
+      const o=busy.find(x=>!x.is_me&&x.dow===d&&x.time===t);
+      return `<td><div class="sc${o?' other':''}"${o?` style="background:${o.color||'#E3E3E3'}"`:''} aria-label="${DOW[d]} ${t} ${o?'다른 친구 수업':'비어 있음'}"></div></td>`};
     return `<div class="scroll"><table class="slots"><colgroup><col style="width:32px"><col><col><col><col><col><col style="width:40px"><col></colgroup><thead><tr><th></th>${[1,2,3,4,5].map(d=>`<th>${DOW[d]}</th>`).join('')}<th class="sat" colspan="2">토</th></tr></thead><tbody>
     ${WD_SLOTS.map(([t,l],i)=>`<tr><th>${l}</th>${[1,2,3,4,5].map(d=>c(d,t)).join('')}<th class="sat">${SAT_SLOTS[i][1]}</th>${c(6,SAT_SLOTS[i][0])}</tr>`).join('')}</tbody></table></div>`}
   const mine=(d,t)=>ctx==='reg'?(regSlots[d+'|'+t]||''):typeof ctx==='number'?(SA.find(x=>x.sid===ctx&&x.dow===d&&x.time===t)?.subj||''):'';
@@ -444,7 +450,8 @@ function home(){
     <div class="fb" style="margin-top:0"><p><span class="k">잘한 점</span>${esc(lastFb.good)}</p><p><span class="k">보완할 점</span>${esc(lastFb.next)}</p></div></section>`:''}`;
 }
 
-let sLMode='day', sLDate=TODAY, sSchedYM=CUR_YM;
+let sLMode='day', sLDate=TODAY, sSchedYM=CUR_YM; const BUSY={};
+function loadBusy(ym){if(BUSY[ym]||preview)return;BUSY[ym]=[];DB.rpc('busy_slots',{p_month:ym}).then(r=>{BUSY[ym]=Array.isArray(r)?r:[];if(tab==='lesson'&&sLMode==='sched')render()}).catch(()=>{})}
 function lesson(){
   const sub=`<div class="sub">${['영어','수학'].map(s=>{const c=SCHEDULE.filter(x=>x.subj===s).length;return c?`${s} 주 ${c}회`:''}).filter(Boolean).join(' · ')||'등록된 수업이 없어요'}</div>`;
   const seg=`<div class="seg">${[['day','일간'],['week','주간'],['sched','정규 시간표']].map(([k,l])=>`<button data-slmode="${k}" aria-pressed="${sLMode===k}">${l}</button>`).join('')}</div>`;
@@ -455,11 +462,11 @@ function lesson(){
       <button class="lk2" data-slesson="${l.date}|${l.subj}"><span class="tag ${l.subj}">${l.subj}</span> <b style="font-size:14px">${mdw(l.date)}</b> <span class="muted">${esc(l.topic)}</span> ›</button>
       <p><span class="k">잘한 점</span>${esc(l.good)}</p><p><span class="k">보완할 점</span>${esc(l.next)}</p></div>`;
   const head=`<div class="head"><h1>수업</h1>${sub}</div>${seg}`;
-  if(sLMode==='sched'){const extra=schedAt(sSchedYM).filter(x=>x.sid===curSid&&!(x.dow===6?SAT_SLOTS:WD_SLOTS).some(z=>z[0]===x.time));
+  if(sLMode==='sched'){loadBusy(sSchedYM);const extra=schedAt(sSchedYM).filter(x=>x.sid===curSid&&!(x.dow===6?SAT_SLOTS:WD_SLOTS).some(z=>z[0]===x.time));
     return `${head}<section class="card"><div class="nav"><button data-sschedym="-1" aria-label="지난달">‹</button><b>${ymLabel(sSchedYM)} 정규 시간표</b><button data-sschedym="1" aria-label="다음 달">›</button></div>
       ${slotGrid('v:'+curSid,sSchedYM)}
       ${extra.length?`<div style="margin-top:10px">${extra.map(x=>`<div class="srow"><b>${DOW[x.dow]}요일 ${x.time}</b> ${sTag(x.subj)}</div>`).join('')}</div>`:''}
-      <div class="legend"><span><i style="background:var(--en)"></i>영어</span><span><i style="background:var(--ma)"></i>수학</span></div></section>`}
+      <div class="legend"><span><i style="background:var(--en)"></i>내 영어</span><span><i style="background:var(--ma)"></i>내 수학</span><span><i style="background:#E3E3E3;opacity:.7"></i>다른 친구 수업</span></div></section>`}
   if(sLMode==='week'){const mon=monday(sLDate), week=[...Array(7)].map((_,i)=>add(mon,i));
     return `${head}<section class="card"><div class="nav"><button data-slstep="-7" aria-label="지난주">‹</button><b>${md(mon)} – ${md(add(mon,6))}</b><button data-slstep="7" aria-label="다음 주">›</button></div>
       ${mon!==monday(TODAY)?'<p class="muted" style="margin:0 0 6px"><button class="undo" data-sltoday="1" style="padding:0">이번 주로</button></p>':''}
