@@ -310,7 +310,7 @@ function slotPanel(){
 }
 const TERM_ORDER=['중1-1','중1-2','중2-1','중2-2','중3-1','중3-2','고1-1','고1-2','고2-1','고2-2','고3-1','고3-2'];
 let role=null, preview=false, curSid=null, pick=null, pin='', shake=false;
-let A=[],SCHEDULE=[],LESSONS=[],SCHOOL=[],TERMS=[],ME={},MOCK=[],ALL_MOCK=[],schoolMode='school',ALL_NS={},bulkTerm=null;
+let A=[],SCHEDULE=[],LESSONS=[],SCHOOL=[],TERMS=[],ME={},MOCK=[],ALL_MOCK=[],schoolMode='borine',ALL_NS={},bulkTerm=null;
 let tab='home', hwMode='day', hwDate=TODAY, gTab='borine', gPer='전체', gSubs={영어:true,수학:true}, rDate=TODAY, term=null;
 // 넓은 화면(노트북·가로 태블릿)에서 학생 탭은 목록|학생 페이지를 나란히
 const WIDE_Q=window.matchMedia?matchMedia('(min-width:1180px)'):null;
@@ -563,8 +563,9 @@ function borine(){
   ${gPer!=='전체'?`<div class="nav card" style="padding:8px"><button data-rstep="-1" aria-label="이전">‹</button><b>${label}</b><button data-rstep="1" aria-label="다음">›</button></div>`:''}
   <section class="card"><h2>성취도 분석 리포트 <small>${label}</small></h2>
     ${g.length?`<div class="bigrate"><b>${avg}%</b><span>평균 정답률 ${delta(avg,pAvg)}</span></div>`:`<div class="empty" style="padding:12px 0">이 기간에 채점된 과제가 없어요.</div>`}
-    <div class="stats" style="margin-top:12px"><div class="stat"><b>${g.length}건</b><span>채점 완료</span></div>
-      <div class="stat"><b>${pct(hwDone.length,hw.length)}</b><span>숙제평가 완료율</span></div><div class="stat"><b>${pct(onTime.length,hwDone.length)}</b><span>마감 지킴률</span></div></div>
+    <div class="stats" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stat"><b>${g.length}건</b><span>채점 완료</span></div>
+      <div class="stat"><b>${pct(hwDone.length,hw.length)}</b><span>숙제평가 완료율</span></div><div class="stat"><b>${pct(onTime.length,hwDone.length)}</b><span>마감 지킴률</span></div>
+      ${(()=>{const at=attendStats(curSid,start,end,subs);return `<div class="stat"><b>${at.rate!=null?at.rate+'%':'-'}</b><span>출석률${at.ab?` · 결석 ${at.ab}회`:''}${gPer==='전체'?' (최근 90일)':''}</span></div>`})()}</div>
     ${notes.length?`<div class="note"><b>총평</b><p>${esc(notes.join(' '))}</p></div>`:''}</section>
   ${g.length&&subs.length>1?`<section class="card"><h2>과목별 <small>${pLabel?pLabel+' 대비':''}</small></h2>
     ${bySubj.map(x=>`<div class="sbar"><span class="tag ${x.s}">${x.s}</span><div class="track"><i style="width:${x.v??0}%;background:${col(x.s)}"></i></div><b>${x.v!=null?x.v+'%':'-'}</b>${delta(x.v,x.p)}</div>`).join('')}</section>`:''}
@@ -592,8 +593,9 @@ function borine(){
 const totalOf=r=>{const p=[[r.mid,r.w_mid],[r.fin,r.w_fin],[r.perf,r.w_perf]];if(p.every(([,w])=>w==null))return null;
   if(p.some(([v,w])=>w>0&&v==null))return null;return Math.round(p.reduce((a,[v,w])=>a+(w?v*w/100:0),0)*10)/10};
 const wTxt=r=>[r.w_mid,r.w_fin,r.w_perf].some(x=>x!=null)?`중간 ${r.w_mid??0}% · 기말 ${r.w_fin??0}% · 수행 ${r.w_perf??0}%`:'';
+let TREND_ONLY=false;
 function school(){
-  if(!TERMS.length) return `${mySchoolInput()}${nsCard(curSid)}<section class="card"><div class="empty">아직 학교 성적이 없어요. 위에서 직접 입력해 보세요.</div></section>`;
+  if(!TERMS.length) return TREND_ONLY?'<section class="card"><div class="empty">아직 학교 성적이 없어요.</div></section>':`${mySchoolInput()}${nsCard(curSid)}<section class="card"><div class="empty">아직 학교 성적이 없어요. 위에서 직접 입력해 보세요.</div></section>`;
   const avgOf=r=>{const v=[r.mid,r.fin].filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:(r.raw??null)};
   const pctOf=r=>r.rank&&r.n?Math.round(r.rank/r.n*1000)/10:null;
   const rows=SCHOOL.filter(r=>r.term===term).sort((a,b)=>subjSort(a.subj,b.subj)), subs=[...new Set(SCHOOL.map(r=>r.subj))].sort(subjSort);
@@ -624,6 +626,10 @@ function school(){
     if(pctOf(a)!=null&&pctOf(b)!=null)out.push(`석차 상위 ${pctOf(a)}% → ${pctOf(b)}%`);
     return `<li>${sTag(s)} <b>${a.term} → ${b.term}</b><div class="muted" style="margin-top:2px">${out.join(' · ')||'비교할 값이 없어요.'}</div></li>`}).join('');
   const vals=series.flatMap(x=>x.values).filter(v=>v!=null), lo=Math.max(0,Math.floor((Math.min(...vals)-5)/20)*20);
+  const trendHtml=`<section class="card"><h2>변화 추이 <small>학기 평균</small></h2>${lineChart(series,TERMS,{min:lo,max:100,unit:''})}
+    <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 점수 · 점선: 학교 평균</span></div></section>
+  <section class="card"><h2>변화 분석 <small>직전 학기 대비</small></h2><ul style="margin:0;padding-left:0;list-style:none;display:grid;gap:10px;font-size:15px">${analysis}</ul></section>`;
+  if(TREND_ONLY)return trendHtml;
   return `${mySchoolInput()}${nsCard(curSid)}
   <section class="card"><h2>변화 추이 <small>학기 평균</small></h2>${lineChart(series,TERMS,{min:lo,max:100,unit:''})}
     <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 점수 · 점선: 학교 평균</span></div></section>
@@ -664,6 +670,10 @@ function occurrences(day){
 }
 function lessonOf(sid,date,subj){return ALL_LESSONS.find(l=>l.sid===sid&&l.date===date&&l.subj===subj)}
 const isAbs=l=>!!(l&&l.attend==='결석');
+// 출석률: 기간 안의 지난 수업(정규+보충) 중 결석 아닌 비율. 전체 기간은 최근 90일
+function attendStats(sid,s0,e0,subs){const from=s0||add(TODAY,-90), to=e0&&e0<TODAY?e0:TODAY;let n=0,ab=0;
+  for(let d=from;d<=to;d=add(d,1))dayLessons(sid,d).forEach(o=>{if(subs&&!subs.includes(o.subj))return;if(d===TODAY&&o.time>NOW_TIME)return;n++;if(isAbs(lessonOf(sid,d,o.subj)))ab++});
+  return {n,ab,rate:n?Math.round((n-ab)/n*1000)/10:null}}
 const absTxt=l=>isAbs(l)?`<span class="absr">결석${l.reason?' · '+esc(l.reason):''}</span>`:'';
 function missingFeedback(){
   const out=[];
@@ -1044,11 +1054,12 @@ function tSchool(){
   const rows=ALL_SCHOOL.filter(r=>r.sid===schoolSid).sort((a,b)=>TERM_ORDER.indexOf(a.term)-TERM_ORDER.indexOf(b.term)||a.subj.localeCompare(b.subj));
   const v=x=>x??'';
   const head=`<div class="head"><h1>성적 관리</h1><div class="sub">학생도 직접 입력할 수 있어요 · 선생님이 저장하거나 확인하면 '확인됨'</div></div>
-  <div class="seg" role="group" aria-label="성적 종류">${[['school','학교내신'],['mock','모의고사']].map(([k,l])=>`<button data-smode="${k}" aria-pressed="${schoolMode===k}">${l}</button>`).join('')}</div>
+  <div class="seg" role="group" aria-label="성적 종류">${[['borine','보리네'],['school','학교내신'],['mock','모의고사']].map(([k,l])=>`<button data-smode="${k}" aria-pressed="${schoolMode===k}">${l}</button>`).join('')}</div>
   <section class="card"><label class="fl">학생<select id="schoolSid">${STUDENTS.map(s=>`<option value="${s.id}"${s.id===schoolSid?' selected':''}>${esc(s.name)} (${esc(s.grade)})</option>`).join('')}</select></label></section>`;
   if(schoolMode==='mock')return head+tMock();
+  if(schoolMode==='borine'){if(schoolSid==null)return head;load(schoolSid);return head+borine()}
   return `${head}
-  ${schoolSid!=null?nsCard(schoolSid)+bulkCard(schoolSid,'teacher')+nsForm(schoolSid,'teacher'):''}
+  ${schoolSid!=null?nsCard(schoolSid)+(()=>{load(schoolSid);TREND_ONLY=true;try{return school()}finally{TREND_ONLY=false}})()+bulkCard(schoolSid,'teacher')+nsForm(schoolSid,'teacher'):''}
   <section class="card"><h2>점수 기록 <small>같은 학기·과목은 덮어써요</small></h2><form id="schoolForm" class="form">
     ${schoolFields(rows.at(-1)?.term||'중1-1')}
     <button class="btn full">저장</button></form>
@@ -1116,9 +1127,10 @@ function tStudentDetail(sid){
   return `<div class="head"><button class="undo" data-sback="1" style="padding:0">← 학생 목록</button><h1>${esc(s.name)}</h1>
     <div class="sub">${esc(s.school)} ${esc(s.grade)} · ${s.subjects.join('·')} · 로그인 번호 ••••</div></div>
   <div class="acts" style="margin-bottom:12px"><button class="btn sm" data-preview="${sid}">학생 화면 보기</button><button class="btn sm ghost" data-schoolof="${sid}">학교 성적 입력</button><button class="btn sm ghost" data-mgstu="${sid}">링크·번호·정보 수정</button></div>
-  <section class="card"><div class="stats"><div class="stat"><b>${avg}${avg==='-'?'':'%'}</b><span>평균 정답률</span></div>
+  <section class="card"><div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stat"><b>${avg}${avg==='-'?'':'%'}</b><span>평균 정답률</span></div>
     <div class="stat"><b>${mine.filter(a=>a.status==='todo'&&D(a.given)<=D(TODAY)).length}</b><span>진행 중 과제</span></div>
-    <div class="stat"><b>${open.length}</b><span>내 할일</span></div></div></section>
+    <div class="stat"><b>${open.length}</b><span>내 할일</span></div>
+    ${(()=>{const at=attendStats(sid);return `<div class="stat"><b>${at.rate!=null?at.rate+'%':'-'}</b><span>출석률${at.ab?` · 결석 ${at.ab}`:''}</span></div>`})()}</div></section>
   <section class="card"><h2>정규 수업 <small>칸을 누르면 바로 저장돼요</small></h2>
     <p class="muted" style="margin:0 0 8px">${s.subjects.length>1?'누를 때마다 영어 → 수학 → 없음':`누르면 ${s.subjects[0]||'수업'} 추가 · 다시 누르면 없음`} · 이름이 있는 칸은 다른 학생 수업이라 못 골라요</p>
     ${slotGrid(sid)}
