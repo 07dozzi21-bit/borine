@@ -271,7 +271,7 @@ let selSlot=null;
 function slotGrid(ctx,ymArg){ // ctx: 'reg' 등록 / 숫자 학생 / 'all' 전체 시간표(편집) / 'v:학생' 학생이 보는 읽기 전용
   const SA=schedAt(ymArg||(ctx==='all'?schedYM:CUR_YM));
   if(typeof ctx==='string'&&ctx.startsWith('v:')){const sid=+ctx.slice(2);
-    const busy=BUSY[ymArg||CUR_YM]||[];
+    const busy=role==='teacher'?SA.filter(x=>stu(x.sid)).map(x=>({dow:x.dow,time:x.time,color:stuColor(x.sid),is_me:x.sid===sid})):(BUSY[ymArg||CUR_YM]||[]);
     const c=(d,t)=>{const m=SA.find(x=>x.sid===sid&&x.dow===d&&x.time===t)?.subj||'';
       if(m)return `<td><div class="sc ${m} me" aria-label="${DOW[d]} ${t} 내 ${m} 수업"><b>${m}</b></div></td>`;
       const o=busy.find(x=>!x.is_me&&x.dow===d&&x.time===t);
