@@ -27,6 +27,16 @@
   --en:light-dark(#f2c200,#f5cf3a);--ma:light-dark(#2f9e44,#69db7c);--bad:light-dark(#b3261e,#f2b8b5);--ok:light-dark(#2f6b2a,#9fd49a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+/* 한글은 단어 단위로 줄바꿈(글자 하나만 떨어지지 않게), 아주 긴 단어만 쪼갬 */
+body,button,input,select,textarea{word-break:keep-all;overflow-wrap:break-word;line-break:strict}
+.muted,.chip,.btn,.seg button,.glink,small,.stat span,.legend span,th{word-break:keep-all}
+.nowrap,.tag,.st,.chip,.seg button,.btn.sm{white-space:nowrap}
+/* iOS 날짜·시간 입력이 칸 밖으로 넘치지 않게 */
+input[type=date],input[type=time],input[type=month],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;min-width:0;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
+label>input,label>select,label>textarea{max-width:100%}
+.rchips label{position:relative}
+@media(max-width:400px){.sc .nm{text-overflow:clip;padding:1px 1px;line-height:1.05}.sc .nm small{display:block;margin:0;font-size:8px}}
 html{overflow-x:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;max-width:100vw;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
@@ -191,7 +201,7 @@ tr.hl td{background:color-mix(in srgb,var(--en) 18%,transparent)}
 .sc.all{height:auto;min-height:44px;align-content:center}.sc.sel{outline:3px solid var(--ink);outline-offset:-1px}
 .slotpanel{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .nm.영어{background:color-mix(in srgb,var(--en) 45%,var(--card))}.nm.수학{background:color-mix(in srgb,var(--ma) 35%,var(--card))}
-.nm.fill{background:none!important;font-size:12px;display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:0;white-space:nowrap}.nm.fill small{margin:0;font-size:9px}.nm small{font-size:9px;margin-left:2px;opacity:.7}.swatches{display:flex;flex-wrap:wrap;gap:10px}.swl{display:grid;justify-items:center;gap:2px;cursor:pointer}.swl input{position:absolute;opacity:0;pointer-events:none}.swl small{font-size:11px;color:var(--mute)}.swl input:checked+.sw{border-color:var(--ink)}.swl input:focus-visible+.sw{outline:2px solid var(--priv)}.sw{width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer}.sw.on{border-color:var(--ink)}
+.nm.fill{background:none!important;font-size:12px;display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:0;white-space:nowrap}.nm.fill small{margin:0;font-size:9px}.nm small{font-size:9px;margin-left:2px;opacity:.7}.swatches{display:flex;flex-wrap:wrap;gap:10px}.swl{display:grid;justify-items:center;gap:2px;cursor:pointer;position:relative}.swl input{position:absolute;opacity:0;pointer-events:none}.swl small{font-size:11px;color:var(--mute)}.swl input:checked+.sw{border-color:var(--ink)}.swl input:focus-visible+.sw{outline:2px solid var(--priv)}.sw{width:36px;height:36px;border-radius:50%;border:2px solid transparent;cursor:pointer}.sw.on{border-color:var(--ink)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .b.ex{background:color-mix(in srgb,var(--en) 30%,transparent);color:light-dark(#7a5c00,#f5cf3a)}
 .empty{padding:20px 0;text-align:center;color:var(--mute);font-size:14px}
@@ -593,7 +603,10 @@ function borine(){
 const totalOf=r=>{const p=[[r.mid,r.w_mid],[r.fin,r.w_fin],[r.perf,r.w_perf]];if(p.every(([,w])=>w==null))return null;
   if(p.some(([v,w])=>w>0&&v==null))return null;return Math.round(p.reduce((a,[v,w])=>a+(w?v*w/100:0),0)*10)/10};
 const wTxt=r=>[r.w_mid,r.w_fin,r.w_perf].some(x=>x!=null)?`중간 ${r.w_mid??0}% · 기말 ${r.w_fin??0}% · 수행 ${r.w_perf??0}%`:'';
-let TREND_ONLY=false;
+let TREND_ONLY=false, trendSub=null;
+// 변화 추이 과목 선택 칩 (전체 + 과목별)
+const trendChips=subs=>subs.length>1?`<div class="chips" style="margin:0 0 8px">${['',...subs].map(s=>`<button class="chip${s?' sub '+esc(s):''}" data-trsub="${esc(s)}" aria-pressed="${(trendSub||'')===s||(!s&&!subs.includes(trendSub))}">${s?esc(s):'전체'}</button>`).join('')}</div>`:'';
+const trendPick=subs=>subs.includes(trendSub)?[trendSub]:subs;
 function school(){
   if(!TERMS.length) return TREND_ONLY?'<section class="card"><div class="empty">아직 학교 성적이 없어요.</div></section>':`${mySchoolInput()}${nsCard(curSid)}<section class="card"><div class="empty">아직 학교 성적이 없어요. 위에서 직접 입력해 보세요.</div></section>`;
   const avgOf=r=>{const v=[r.mid,r.fin].filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:(r.raw??null)};
@@ -625,15 +638,14 @@ function school(){
     if(a.rg&&b.rg)out.push(`등급 ${a.rg} → ${b.rg}${b.rg<a.rg?' ▲':b.rg>a.rg?' ▼':''}`);
     if(pctOf(a)!=null&&pctOf(b)!=null)out.push(`석차 상위 ${pctOf(a)}% → ${pctOf(b)}%`);
     return `<li>${sTag(s)} <b>${a.term} → ${b.term}</b><div class="muted" style="margin-top:2px">${out.join(' · ')||'비교할 값이 없어요.'}</div></li>`}).join('');
-  const vals=series.flatMap(x=>x.values).filter(v=>v!=null), lo=Math.max(0,Math.floor((Math.min(...vals)-5)/20)*20);
-  const trendHtml=`<section class="card"><h2>변화 추이 <small>학기 평균</small></h2>${lineChart(series,TERMS,{min:lo,max:100,unit:''})}
-    <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 점수 · 점선: 학교 평균</span></div></section>
+  const shown=trendPick(subs), ser2=series.filter(x=>shown.includes(x.subj));
+  const vals=ser2.flatMap(x=>x.values).filter(v=>v!=null), lo=vals.length?Math.max(0,Math.floor((Math.min(...vals)-5)/20)*20):0;
+  const trendHtml=`<section class="card"><h2>변화 추이 <small>학기 평균</small></h2>${trendChips(subs)}${lineChart(ser2,TERMS,{min:lo,max:100,unit:''})}
+    <div class="legend">${shown.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 점수 · 점선: 학교 평균</span></div></section>
   <section class="card"><h2>변화 분석 <small>직전 학기 대비</small></h2><ul style="margin:0;padding-left:0;list-style:none;display:grid;gap:10px;font-size:15px">${analysis}</ul></section>`;
   if(TREND_ONLY)return trendHtml;
   return `${mySchoolInput()}${nsCard(curSid)}
-  <section class="card"><h2>변화 추이 <small>학기 평균</small></h2>${lineChart(series,TERMS,{min:lo,max:100,unit:''})}
-    <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}<span>실선: 내 점수 · 점선: 학교 평균</span></div></section>
-  <section class="card"><h2>변화 분석 <small>직전 학기 대비</small></h2><ul style="margin:0;padding-left:0;list-style:none;display:grid;gap:10px;font-size:15px">${analysis}</ul></section>
+  ${trendHtml}
   <h2 style="margin:18px 2px 8px;font-size:18px">학기별 기록</h2>
   <div class="chips">${TERMS.map(t=>`<button class="chip" data-term="${t}" aria-pressed="${term===t}">${t}</button>`).join('')}</div>
   ${gradeSummary(rows)}
@@ -921,14 +933,14 @@ function mockAnalysis(xs){const labels=[...new Set(xs.map(mockLabel))];
   return `<section class="card"><h2>변화 분석 <small>직전 시험 대비</small></h2><ul style="margin:0;padding-left:0;list-style:none;display:grid;gap:10px;font-size:15px">${items}</ul></section>`}
 function mockChart(xs){const labels=[...new Set(xs.map(mockLabel))];if(labels.length<2)return '';
   const [ml,mn,mx]=MOCK_MET[mockMetric], key=mockMetric;
-  const subs2=[...new Set(xs.filter(x=>x[key]!=null).map(x=>x.subj))].sort(subjSort);
+  const subsAll=[...new Set(xs.filter(x=>x[key]!=null).map(x=>x.subj))].sort(subjSort), subs2=trendPick(subsAll);
   const short2=labels.map(l=>{const [ym]=l.split(' ');return labels.filter(z=>z.startsWith(ym+' ')).length>1?l:ym});
-  const vals=xs.map(x=>x[key]).filter(v=>v!=null);
+  const vals=xs.filter(x=>subs2.includes(x.subj)).map(x=>x[key]).filter(v=>v!=null);
   const lo=mn!=null?mn:Math.floor(Math.min(...vals)/10)*10-10, hi=mx!=null?mx:Math.ceil(Math.max(...vals)/10)*10+10;
   const seg=`<div class="chips" style="margin:0 0 8px">${Object.entries(MOCK_MET).map(([k,[l]])=>`<button class="chip" data-mmet="${k}" aria-pressed="${mockMetric===k}">${l}</button>`).join('')}</div>`;
   if(!subs2.length)return `<section class="card"><h2>변화 추이</h2>${seg}<div class="empty">${ml} 기록이 없어요.</div></section>`;
   const vv=s=>labels.map(l=>{const v=xs.find(x=>x.subj===s&&mockLabel(x)===l)?.[key];return v==null?null:(key==='grade'?10-v:v)});
-  return `<section class="card"><h2>변화 추이${key==='grade'?' <small>위로 갈수록 좋은 등급</small>':''}</h2>${seg}
+  return `<section class="card"><h2>변화 추이${key==='grade'?' <small>위로 갈수록 좋은 등급</small>':''}</h2>${seg}${trendChips(subsAll)}
     ${key==='grade'?lineChart(subs2.map(s=>({color:SUBJ_COL(s),labels:false,values:vv(s)})),short2,{min:1,max:9,unit:''}).replace(/>(\d)<\/text>/g,(m,d)=>'>'+(10-+d)+'등급</text>'):lineChart(subs2.map(s=>({color:SUBJ_COL(s),labels:true,values:vv(s)})),short2,{min:lo,max:hi,unit:''})}
     <div class="legend">${subs2.map(s=>`<span><i style="background:${SUBJ_COL(s)}"></i>${esc(s)}</span>`).join('')}</div></section>`}
 let mockSel=null;
@@ -1059,7 +1071,7 @@ function tSchool(){
   if(schoolMode==='mock')return head+tMock();
   if(schoolMode==='borine'){if(schoolSid==null)return head;load(schoolSid);return head+borine()}
   return `${head}
-  ${schoolSid!=null?nsCard(schoolSid)+(()=>{load(schoolSid);TREND_ONLY=true;try{return school()}finally{TREND_ONLY=false}})()+bulkCard(schoolSid,'teacher')+nsForm(schoolSid,'teacher'):''}
+  ${schoolSid!=null?nsCard(schoolSid)+bulkCard(schoolSid,'teacher')+nsForm(schoolSid,'teacher')+(()=>{load(schoolSid);TREND_ONLY=true;try{return school()}finally{TREND_ONLY=false}})():''}
   <section class="card"><h2>점수 기록 <small>같은 학기·과목은 덮어써요</small></h2><form id="schoolForm" class="form">
     ${schoolFields(rows.at(-1)?.term||'중1-1')}
     <button class="btn full">저장</button></form>
@@ -1142,7 +1154,7 @@ function tStudentDetail(sid){
       <label>과목<select name="subj">${(s.subjects.length?s.subjects:['영어','수학']).map(x=>`<option>${x}</option>`).join('')}</select></label>
       <button class="btn">수업 추가</button></form></details></section>
   <section class="card"><h2>보충수업 <small>한 번만 하는 수업</small></h2>
-    ${ALL_MAKEUPS.filter(x=>x.sid===sid&&x.date>=add(TODAY,-14)).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).map(x=>`<div class="srow"><div><b>${mdw(x.date)}</b> ${x.time} ${sTag(x.subj)}${x.date<TODAY?' <span class="muted">지남</span>':''}</div>
+    ${ALL_MAKEUPS.filter(x=>x.sid===sid&&x.date>=add(TODAY,-14)).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).map(x=>`<div class="srow"><div><b>${mdw(x.date)}</b> ${x.time} ${sTag(x.subj)}${x.date<TODAY?' <span class="muted nowrap">지남</span>':''}</div>
       <button class="btn sm danger" data-delmakeup="${x.id}">${armed==='m'+x.id?'정말 취소':'취소'}</button></div>`).join('')||'<div class="empty" style="padding:8px 0">예정된 보충수업이 없어요.</div>'}
     <form id="makeupForm" class="form" data-sid="${sid}" style="margin-top:10px">
       <label>날짜<input name="date" type="date" value="${TODAY}" required></label>
@@ -1652,6 +1664,7 @@ document.addEventListener('click',async e=>{
   if(d.lmode){lMode=d.lmode;render();return}
   if(d.ltoday){logDate=TODAY;render();return}
   if(d.mmet){mockMetric=d.mmet;render();return}
+  if(d.trsub!==undefined){trendSub=d.trsub||null;render();return}
   if(d.stucolor){const[sid,c]=d.stucolor.split('|');await save(()=>DB.update('profiles',{color:c},{id:U(+sid)}),'시간표 색을 바꿨어요');return}
   if(d.attend){const f=b.closest('form');f.elements.attend.value=d.attend;f.querySelectorAll('[data-attend]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.attend===d.attend));
     const box=f.querySelector('#reasonBox');box.hidden=d.attend!=='결석';if(!box.hidden)box.querySelector('input').focus();return}
