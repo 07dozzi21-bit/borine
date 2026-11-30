@@ -125,6 +125,8 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .tag.ns{background:var(--soft);color:var(--mute);border:1px dashed var(--line)}
 .sc.me{border:2.5px solid var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.18);font-size:14px;position:relative;z-index:1}
 .sc.other{opacity:.5;border-color:transparent}
+.abs .d,.abs .when b,.abs>b,.abs .tt,.abs b{text-decoration:line-through;text-decoration-thickness:2px;opacity:.55}.btn.abs{text-decoration:line-through;opacity:.6}
+.absr{display:block;color:var(--bad);font-size:12px;font-weight:700;margin-top:2px;text-decoration:none!important;opacity:1!important}
 .wk-today{border-color:var(--deep)}
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
@@ -411,6 +413,7 @@ function sLessonPage(){
   const past=date<TODAY||(date===TODAY&&time<=NOW_TIME);
   return `<div class="head"><button class="undo" data-sback="1" style="padding:0">← 돌아가기</button><h1>${sTag(subj)} ${mdw(date)} 수업</h1>
     <div class="sub">${time}${date===TODAY?' · 오늘':past?'':' · 예정'}</div></div>
+  ${isAbs(l)?`<section class="card" style="border-color:var(--bad)"><b style="color:var(--bad)">결석</b>${l.reason?` <span class="muted">· ${esc(l.reason)}</span>`:''}</section>`:''}
   <section class="card"><h2>수업 내용</h2>
     <div style="font-weight:700;font-size:17px">${esc(l.topic||'수업 내용 준비 중')}</div>${l.prep?`<div class="muted" style="margin-top:4px">준비: ${esc(l.prep)}</div>`:''}
     ${l.good?`<div class="fb" style="border-color:var(--${subj==='영어'?'en':'ma'})"><p><span class="k">잘한 점</span>${esc(l.good)}</p><p><span class="k">보완할 점</span>${esc(l.next)}</p></div>`:past?'<p class="muted" style="margin:10px 0 0">피드백은 곧 올라와요.</p>':''}</section>
@@ -440,8 +443,8 @@ function home(){
   const lastFb=LESSONS.find(l=>l.good);
   return `<div class="head"><div class="sub">${mdw(TODAY)}</div><h1>${esc(ME.name)}님,</h1><p class="greet">${esc(greetFor(curSid))}</p></div>${installCard()}
   <section class="card"><h2>다음 수업</h2>${!n?'<div class="empty">예정된 수업이 없어요.</div>':`
-    <button class="next lbtn" data-slesson="${n.day}|${n.subj}"><div class="when"><b>${n.time}</b><span>${dd===0?'오늘':dd===1?'내일':mdw(n.day)}</span></div>
-    <div style="flex:1;text-align:left"><span class="tag ${n.subj}">${n.subj}</span><div style="font-weight:700;margin-top:4px">${esc(n.topic||'수업 내용 준비 중')}</div>
+    <button class="next lbtn${isAbs(n)?' abs':''}" data-slesson="${n.day}|${n.subj}"><div class="when"><b>${n.time}</b><span>${dd===0?'오늘':dd===1?'내일':mdw(n.day)}</span></div>
+    <div style="flex:1;text-align:left"><span class="tag ${n.subj}">${n.subj}</span><div style="font-weight:700;margin-top:4px">${esc(n.topic||'수업 내용 준비 중')}</div>${absTxt(n)}
     ${n.prep?`<div class="muted">준비: ${esc(n.prep)}</div>`:''}</div><span aria-hidden="true" style="color:var(--mute)">›</span></button>`}</section>
   <section class="card"><h2>해야 할 과제 <small>${todo.length}개</small></h2>
     ${todo.length?todo.slice(0,4).map(a=>item(a)).join(''):'<div class="empty">남은 과제가 없어요.</div>'}
@@ -456,8 +459,8 @@ function lesson(){
   const sub=`<div class="sub">${['영어','수학'].map(s=>{const c=SCHEDULE.filter(x=>x.subj===s).length;return c?`${s} 주 ${c}회`:''}).filter(Boolean).join(' · ')||'등록된 수업이 없어요'}</div>`;
   const seg=`<div class="seg">${[['day','일간'],['week','주간'],['sched','정규 시간표']].map(([k,l])=>`<button data-slmode="${k}" aria-pressed="${sLMode===k}">${l}</button>`).join('')}</div>`;
   const lrow=(day,s)=>{const l=LESSONS.find(x=>x.date===day&&x.subj===s.subj)||{};
-    return `<button class="next lbtn" data-slesson="${day}|${s.subj}"><div class="when"><b>${s.time}</b><span>${s.subj}${s.extra?' 보충':''}</span></div>
-      <div style="flex:1;text-align:left"><div style="font-weight:700">${esc(l.topic||(day>TODAY?'수업 예정':'수업 기록 준비 중'))}</div>${l.prep?`<div class="muted">준비: ${esc(l.prep)}</div>`:''}</div><span aria-hidden="true" style="color:var(--mute)">›</span></button>`};
+    return `<button class="next lbtn${isAbs(l)?' abs':''}" data-slesson="${day}|${s.subj}"><div class="when"><b>${s.time}</b><span>${s.subj}${s.extra?' 보충':''}</span></div>
+      <div style="flex:1;text-align:left"><div style="font-weight:700">${esc(l.topic||(day>TODAY?'수업 예정':'수업 기록 준비 중'))}</div>${absTxt(l)}${l.prep?`<div class="muted">준비: ${esc(l.prep)}</div>`:''}</div><span aria-hidden="true" style="color:var(--mute)">›</span></button>`};
   const fb=l=>`<div class="fb" style="border-color:var(--${l.subj==='영어'?'en':'ma'})">
       <button class="lk2" data-slesson="${l.date}|${l.subj}"><span class="tag ${l.subj}">${l.subj}</span> <b style="font-size:14px">${mdw(l.date)}</b> <span class="muted">${esc(l.topic)}</span> ›</button>
       <p><span class="k">잘한 점</span>${esc(l.good)}</p><p><span class="k">보완할 점</span>${esc(l.next)}</p></div>`;
@@ -472,7 +475,7 @@ function lesson(){
       ${mon!==monday(TODAY)?'<p class="muted" style="margin:0 0 6px"><button class="undo" data-sltoday="1" style="padding:0">이번 주로</button></p>':''}
     ${week.map(day=>{const ss=dayLessons(curSid,day);
       return `<div class="slot${day===TODAY?' now':''}"><div class="d">${mdw(day)}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${ss.length?ss.map(s=>{const l=LESSONS.find(x=>x.date===day&&x.subj===s.subj);
-        return `<button class="lk2 chipl" data-slesson="${day}|${s.subj}"><span class="tag ${s.subj}">${s.subj}</span> <b style="font-size:14px">${s.time}</b>${exTag(s)}${l&&l.topic?` <span class="muted">${esc(l.topic)}</span>`:''} <span aria-hidden="true" style="color:var(--mute)">›</span></button>`}).join(''):'<span class="muted">수업 없음</span>'}</div></div>`}).join('')}</section>
+        return `<button class="lk2 chipl${isAbs(l)?' abs':''}" data-slesson="${day}|${s.subj}"><span class="tag ${s.subj}">${s.subj}</span> <b style="font-size:14px">${s.time}</b>${exTag(s)}${l&&l.topic?` <span class="muted">${esc(l.topic)}</span>`:''}${absTxt(l)} <span aria-hidden="true" style="color:var(--mute)">›</span></button>`}).join(''):'<span class="muted">수업 없음</span>'}</div></div>`}).join('')}</section>
     ${(()=>{const xs=LESSONS.filter(l=>l.good&&l.date>=mon&&l.date<=add(mon,6));return xs.length?`<section class="card"><h2>이 주 피드백</h2>${xs.map(fb).join('')}</section>`:''})()}`}
   const ss=dayLessons(curSid,sLDate), fbs=LESSONS.filter(l=>l.good&&l.date===sLDate);
   return `${head}<section class="card"><div class="nav"><button data-slstep="-1" aria-label="전날">‹</button><b>${mdw(sLDate)}${sLDate===TODAY?' · 오늘':''}</b><button data-slstep="1" aria-label="다음 날">›</button></div>
@@ -660,10 +663,12 @@ function occurrences(day){
   return STUDENTS.flatMap(st=>dayLessons(st.id,day)).sort((a,b)=>a.time.localeCompare(b.time)||a.sid-b.sid);
 }
 function lessonOf(sid,date,subj){return ALL_LESSONS.find(l=>l.sid===sid&&l.date===date&&l.subj===subj)}
+const isAbs=l=>!!(l&&l.attend==='결석');
+const absTxt=l=>isAbs(l)?`<span class="absr">결석${l.reason?' · '+esc(l.reason):''}</span>`:'';
 function missingFeedback(){
   const out=[];
   for(let i=0;i<7;i++){const day=add(TODAY,-i);
-    occurrences(day).forEach(o=>{if(i===0&&o.time>NOW_TIME)return;const l=lessonOf(o.sid,day,o.subj);if(!l||!l.good)out.push({...o,day})})}
+    occurrences(day).forEach(o=>{if(i===0&&o.time>NOW_TIME)return;const l=lessonOf(o.sid,day,o.subj);if(isAbs(l))return;if(!l||!l.good)out.push({...o,day})})}
   return out;
 }
 function waitingOf(a){return Object.values(RESULTS[a.id]||{}).filter(r=>r.status==='submitted'||(r.status==='todo'&&a.type!=='숙제평가'&&a.due<=TODAY)).length}
@@ -685,7 +690,7 @@ function tToday(){
     <div class="stat"><b>${miss.length}</b><span>피드백 미작성</span></div></div></section>
   <section class="card"><h2>오늘 수업</h2>
     ${Object.values(groups).length?Object.values(groups).map(g=>`<div class="srow"><div style="min-width:0"><b>${g.time}</b> ${sTag(g.subj)}${(()=>{const tp=[...new Set(g.ids.map(i=>lessonOf(i,TODAY,g.subj)?.topic).filter(Boolean))];return `<div style="font-size:14px;margin-top:3px;${tp.length?'font-weight:600':'color:var(--mute)'}">${tp.length?tp.map(esc).join(' / '):'수업 제목 미입력'}</div>`})()}</div>
-      <div class="acts">${g.ids.map(i=>`<button class="btn sm ghost" data-open="${lkey(i,TODAY,g.subj)}">${esc(stu(i).name)}${dayLessons(i,TODAY).some(x=>x.subj===g.subj&&x.extra)?' (보충)':''}</button>`).join('')}</div></div>`).join(''):'<div class="empty">오늘은 수업이 없어요.</div>'}</section>
+      <div class="acts">${g.ids.map(i=>`<button class="btn sm ghost${isAbs(lessonOf(i,TODAY,g.subj))?' abs':''}" data-open="${lkey(i,TODAY,g.subj)}">${esc(stu(i).name)}${dayLessons(i,TODAY).some(x=>x.subj===g.subj&&x.extra)?' (보충)':''}</button>`).join('')}</div></div>`).join(''):'<div class="empty">오늘은 수업이 없어요.</div>'}</section>
   <section class="card private"><h2>🔒 오늘까지 할 일 <small>선생님만</small></h2>
     ${TODOS.filter(t=>!t.done&&(!t.due||t.due<=TODAY)).sort(todoOrd).map(t=>todoRow(t,true)).join('')||'<div class="empty">오늘까지 할 일은 다 했어요.</div>'}
     <button class="more" data-ttab="todos">할일 전체 보기 · 추가</button></section>
@@ -791,7 +796,7 @@ function tLessons(){
       ${rows.map(r=>`<tr><td><b>${DOW[r.dow]}</b></td><td>${r.time}</td><td>${sTag(r.subj)}</td><td>${esc(stu(r.sid).name)}</td><td class="num"><button class="btn sm danger" data-delsched="${r.id}" aria-label="삭제">×</button></td></tr>`).join('')}</tbody></table></section>`;
   }
   const lrow=(o,day)=>{const l=lessonOf(o.sid,day,o.subj)||{},td=todosOf(o.sid,day,o.subj).filter(t=>!t.done).length;
-    return `<button class="lrow" data-open="${lkey(o.sid,day,o.subj)}"><span class="d">${o.time}</span><span style="flex:1;text-align:left;min-width:0"><b>${esc(stu(o.sid).name)}</b> ${sTag(o.subj)}${exTag(o)} <span class="muted">${esc(l.topic||'')}</span></span>
+    return `<button class="lrow${isAbs(l)?' abs':''}" data-open="${lkey(o.sid,day,o.subj)}"><span class="d">${o.time}</span><span style="flex:1;text-align:left;min-width:0"><b>${esc(stu(o.sid).name)}</b> ${sTag(o.subj)}${exTag(o)} <span class="muted">${esc(l.topic||'')}</span>${absTxt(l)}</span>
       <span class="badges">${l.good?'<i class="b ok">피드백 ✓</i>':''}${td?`<i class="b todo">할일 ${td}</i>`:''}</span></button>`};
   if(lMode==='week'){const m0=monday(logDate), days=[0,1,2,3,4,5,6].map(i=>add(m0,i)), occs=days.map(d=>[d,occurrences(d)]), n=occs.reduce((x,[,o])=>x+o.length,0);
     return `<div class="head"><h1>수업</h1></div>${seg}
@@ -1105,9 +1110,9 @@ function tStudentDetail(sid){
   const gr=mine.filter(a=>a.status==='graded'&&a.correct!=null&&!a.ns), avg=gr.length?(gr.reduce((x,a)=>x+rate(a),0)/gr.length).toFixed(1):'-';
   const open=TODOS.filter(t=>t.sid===sid&&!t.done);
   const row=o=>{const l=lessonOf(sid,o.day,o.subj)||{}, td=todosOf(sid,o.day,o.subj).filter(t=>!t.done).length, isPast=past.includes(o);
-    return `<button class="lrow" data-open="${lkey(sid,o.day,o.subj)}"><span class="d">${mdw(o.day)}<small>${o.time}</small></span>
-      <span style="flex:1;text-align:left">${sTag(o.subj)}${exTag(o)} ${esc(l.topic||'')}</span>
-      <span class="badges">${isPast?(l.good?'<i class="b ok">피드백 ✓</i>':'<i class="b no">피드백 미작성</i>'):''}${td?`<i class="b todo">할일 ${td}</i>`:''}</span></button>`};
+    return `<button class="lrow${isAbs(l)?' abs':''}" data-open="${lkey(sid,o.day,o.subj)}"><span class="d">${mdw(o.day)}<small>${o.time}</small></span>
+      <span style="flex:1;text-align:left">${sTag(o.subj)}${exTag(o)} ${esc(l.topic||'')}${absTxt(l)}</span>
+      <span class="badges">${isAbs(l)?'':isPast?(l.good?'<i class="b ok">피드백 ✓</i>':'<i class="b no">피드백 미작성</i>'):''}${td?`<i class="b todo">할일 ${td}</i>`:''}</span></button>`};
   return `<div class="head"><button class="undo" data-sback="1" style="padding:0">← 학생 목록</button><h1>${esc(s.name)}</h1>
     <div class="sub">${esc(s.school)} ${esc(s.grade)} · ${s.subjects.join('·')} · 로그인 번호 ••••</div></div>
   <div class="acts" style="margin-bottom:12px"><button class="btn sm" data-preview="${sid}">학생 화면 보기</button><button class="btn sm ghost" data-schoolof="${sid}">학교 성적 입력</button><button class="btn sm ghost" data-mgstu="${sid}">링크·번호·정보 수정</button></div>
@@ -1155,6 +1160,11 @@ function tLessonPage(){
       <label>시간<input name="time" type="time" value="${mk.time}" step="600" required></label>
       <div class="full acts"><button class="btn" style="flex:2">바꾸기</button><button type="button" class="btn danger" style="flex:1" data-delmakeup="${mk.id}">${armed==='m'+mk.id?'정말 취소':'보충 취소'}</button></div></form>
     <p class="muted" style="margin:8px 0 0;font-size:13px">날짜를 바꾸면 이 수업 기록·할일, 이 학생에게만 낸 이 날 과제도 같이 옮겨요.</p></details>`})()}
+  ${(()=>{const l=lessonOf(sid,date,subj)||{};return `<section class="card"><h2>출결</h2><form id="attendForm" class="form">
+    <div class="full seg" role="group" aria-label="출결" style="margin:0">${['출석','결석'].map(v=>`<button type="button" data-attend="${v}" aria-pressed="${l.attend===v}">${v}</button>`).join('')}</div>
+    <input type="hidden" name="attend" value="${l.attend||''}">
+    <label class="full"${l.attend==='결석'?'':' hidden'} id="reasonBox">결석 사유<input name="reason" maxlength="200" value="${esc(l.reason||'')}" placeholder="감기, 학교 행사 …"></label>
+    <button class="btn full">출결 저장</button></form></section>`})()}
   <section class="card"><h2>수업 기록 <small>학생에게 보여요</small></h2><form id="lessonForm" class="form">
     <label class="full">수업 주제<input name="topic" value="${esc(l.topic||'')}" placeholder="관계대명사 what"></label>
     <label class="full">준비할 것<input name="prep" value="${esc(l.prep||'')}"></label>
@@ -1276,7 +1286,7 @@ async function loadAll(){
   ALL_MEMOS=MM.map(r=>({id:r.id,sid:N(r.student_id),cat:r.category,text:r.text,at:localAt(r.created_at)||'',edited:!!r.updated_at,byStudent:r.author_id===r.student_id}));
   ALL_MAKEUPS=MK.map(r=>({id:r.id,sid:N(r.student_id),date:r.date,time:r.time,subj:r.subject}));
   ALL_SCHEDULE.length=0;SC.forEach(r=>ALL_SCHEDULE.push({id:r.id,sid:N(r.student_id),dow:r.dow,time:r.time,subj:r.subject,sm:r.start_month||null,em:r.end_month||null}));
-  ALL_LESSONS.length=0;LE.forEach(r=>ALL_LESSONS.push({sid:N(r.student_id),date:r.date,subj:r.subject,topic:r.topic||'',prep:r.prep||'',good:r.good||'',next:r.next||''}));
+  ALL_LESSONS.length=0;LE.forEach(r=>ALL_LESSONS.push({sid:N(r.student_id),date:r.date,subj:r.subject,topic:r.topic||'',prep:r.prep||'',good:r.good||'',next:r.next||'',attend:r.attend||'',reason:r.reason||''}));
   ASSIGN.length=0;AS.forEach(r=>ASSIGN.push({id:r.id,subj:r.subject,type:r.type,title:r.title,unit:r.unit||'',given:r.given,due:r.due,total:r.total,max:nn(r.max),nat:nn(r.nat),gn:nn(r.gn),ns:!!r.no_score}));
   for(const k in RESULTS)delete RESULTS[k];ASSIGN.forEach(a=>RESULTS[a.id]={});
   RE.forEach(r=>{(RESULTS[r.assignment_id]??={})[N(r.student_id)]={status:r.status,doneAt:localAt(r.done_at),correct:r.correct,score:nn(r.score)}});
@@ -1520,6 +1530,8 @@ document.addEventListener('submit',async e=>{
     await save(()=>DB.insertMany('results',ts.map(n=>({assignment_id:editHw,student_id:U(n)}))),`${ts.length}명에게 과제를 추가했어요`);return}
   if(f.id==='schedForm'){
     await save(()=>DB.insert('schedules',{student_id:U(+g('sid')),dow:+g('dow'),time:g('time'),subject:g('subj'),start_month:schedYM}),`${ymLabel(schedYM)}부터 시간표에 추가했어요`);return}
+  if(f.id==='attendForm'){const {sid,date,subj}=lessonCtx;const at=g('attend')||null;if(!at){toast('출석 또는 결석을 골라 주세요');return}
+    await save(()=>DB.upsert('lessons',[{student_id:U(sid),date,subject:subj,attend:at,reason:at==='결석'?(g('reason')||null):null}],'student_id,date,subject'),at==='결석'?'결석으로 저장했어요':'출석으로 저장했어요');return}
   if(f.id==='lessonForm'){
     const {sid,date,subj}=lessonCtx;
     await save(()=>DB.upsert('lessons',[{student_id:U(sid),date,subject:subj,topic:g('topic'),prep:g('prep'),good:g('good'),next:g('next')}],'student_id,date,subject'),'수업 기록을 저장했어요');return}
@@ -1629,6 +1641,8 @@ document.addEventListener('click',async e=>{
   if(d.ltoday){logDate=TODAY;render();return}
   if(d.mmet){mockMetric=d.mmet;render();return}
   if(d.stucolor){const[sid,c]=d.stucolor.split('|');await save(()=>DB.update('profiles',{color:c},{id:U(+sid)}),'시간표 색을 바꿨어요');return}
+  if(d.attend){const f=b.closest('form');f.elements.attend.value=d.attend;f.querySelectorAll('[data-attend]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.attend===d.attend));
+    const box=f.querySelector('#reasonBox');box.hidden=d.attend!=='결석';if(!box.hidden)box.querySelector('input').focus();return}
   if(d.slmode){sLMode=d.slmode;render();return}
   if(d.slstep){sLDate=add(sLDate,+d.slstep);render();return}
   if(d.sltoday){sLDate=TODAY;render();return}
