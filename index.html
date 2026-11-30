@@ -266,8 +266,12 @@ const SAT_SLOTS=[['10:00','10:00'],['11:00','11:00'],['13:00','1:00'],['14:00','
 let regSlots={};
 const shortName=n=>n.length>=3?n.slice(1):n;
 let selSlot=null;
-function slotGrid(ctx){ // ctx: 'reg' 등록 / 숫자 학생 / 'all' 전체 시간표(편집)
-  const SA=schedAt(ctx==='all'?schedYM:CUR_YM);
+function slotGrid(ctx,ymArg){ // ctx: 'reg' 등록 / 숫자 학생 / 'all' 전체 시간표(편집) / 'v:학생' 학생이 보는 읽기 전용
+  const SA=schedAt(ymArg||(ctx==='all'?schedYM:CUR_YM));
+  if(typeof ctx==='string'&&ctx.startsWith('v:')){const sid=+ctx.slice(2);
+    const c=(d,t)=>{const m=SA.find(x=>x.sid===sid&&x.dow===d&&x.time===t)?.subj||'';return `<td><div class="sc ${m}" aria-label="${DOW[d]} ${t} ${m||'없음'}"><b>${m}</b></div></td>`};
+    return `<div class="scroll"><table class="slots"><colgroup><col style="width:32px"><col><col><col><col><col><col style="width:40px"><col></colgroup><thead><tr><th></th>${[1,2,3,4,5].map(d=>`<th>${DOW[d]}</th>`).join('')}<th class="sat" colspan="2">토</th></tr></thead><tbody>
+    ${WD_SLOTS.map(([t,l],i)=>`<tr><th>${l}</th>${[1,2,3,4,5].map(d=>c(d,t)).join('')}<th class="sat">${SAT_SLOTS[i][1]}</th>${c(6,SAT_SLOTS[i][0])}</tr>`).join('')}</tbody></table></div>`}
   const mine=(d,t)=>ctx==='reg'?(regSlots[d+'|'+t]||''):typeof ctx==='number'?(SA.find(x=>x.sid===ctx&&x.dow===d&&x.time===t)?.subj||''):'';
   const others=(d,t)=>SA.filter(x=>x.dow===d&&x.time===t&&x.sid!==ctx&&stu(x.sid));
   const names=xs=>xs.map(x=>`<span class="nm" style="background:${stuColor(x.sid)}">${esc(shortName(stu(x.sid).name))}<small>${x.subj==='영어'?'영':'수'}</small></span>`).join('');
@@ -440,22 +444,35 @@ function home(){
     <div class="fb" style="margin-top:0"><p><span class="k">잘한 점</span>${esc(lastFb.good)}</p><p><span class="k">보완할 점</span>${esc(lastFb.next)}</p></div></section>`:''}`;
 }
 
+let sLMode='day', sLDate=TODAY, sSchedYM=CUR_YM;
 function lesson(){
-  const today=dayLessons(curSid,TODAY).map(s=>({...s,...(LESSONS.find(l=>l.date===TODAY&&l.subj===s.subj)||{})}));
-  const mon=monday(TODAY);
-  const week=[...Array(7)].map((_,i)=>add(mon,i));
-  return `<div class="head"><h1>수업</h1><div class="sub">${['영어','수학'].map(s=>{const c=SCHEDULE.filter(x=>x.subj===s).length;return c?`${s} 주 ${c}회`:''}).filter(Boolean).join(' · ')||'등록된 수업이 없어요'}</div></div>
-  <section class="card"><h2>오늘의 수업 <small>${mdw(TODAY)}</small></h2>
-    ${today.length?today.map(t=>{return `<button class="next lbtn" data-slesson="${TODAY}|${t.subj}"><div class="when"><b>${t.time}</b><span>${t.subj}${t.extra?' 보충':''}</span></div>
-      <div style="flex:1;text-align:left"><div style="font-weight:700">${esc(t.topic||'수업 내용 준비 중')}</div>${t.prep?`<div class="muted">준비: ${esc(t.prep)}</div>`:''}</div><span aria-hidden="true" style="color:var(--mute)">›</span></button>`}).join(''):'<div class="empty">오늘은 수업이 없어요.</div>'}</section>
-  <section class="card"><h2>주간 수업 일정 <small>${md(mon)} – ${md(add(mon,6))}</small></h2>
+  const sub=`<div class="sub">${['영어','수학'].map(s=>{const c=SCHEDULE.filter(x=>x.subj===s).length;return c?`${s} 주 ${c}회`:''}).filter(Boolean).join(' · ')||'등록된 수업이 없어요'}</div>`;
+  const seg=`<div class="seg">${[['day','일간'],['week','주간'],['sched','정규 시간표']].map(([k,l])=>`<button data-slmode="${k}" aria-pressed="${sLMode===k}">${l}</button>`).join('')}</div>`;
+  const lrow=(day,s)=>{const l=LESSONS.find(x=>x.date===day&&x.subj===s.subj)||{};
+    return `<button class="next lbtn" data-slesson="${day}|${s.subj}"><div class="when"><b>${s.time}</b><span>${s.subj}${s.extra?' 보충':''}</span></div>
+      <div style="flex:1;text-align:left"><div style="font-weight:700">${esc(l.topic||(day>TODAY?'수업 예정':'수업 기록 준비 중'))}</div>${l.prep?`<div class="muted">준비: ${esc(l.prep)}</div>`:''}</div><span aria-hidden="true" style="color:var(--mute)">›</span></button>`};
+  const fb=l=>`<div class="fb" style="border-color:var(--${l.subj==='영어'?'en':'ma'})">
+      <button class="lk2" data-slesson="${l.date}|${l.subj}"><span class="tag ${l.subj}">${l.subj}</span> <b style="font-size:14px">${mdw(l.date)}</b> <span class="muted">${esc(l.topic)}</span> ›</button>
+      <p><span class="k">잘한 점</span>${esc(l.good)}</p><p><span class="k">보완할 점</span>${esc(l.next)}</p></div>`;
+  const head=`<div class="head"><h1>수업</h1>${sub}</div>${seg}`;
+  if(sLMode==='sched'){const extra=schedAt(sSchedYM).filter(x=>x.sid===curSid&&!(x.dow===6?SAT_SLOTS:WD_SLOTS).some(z=>z[0]===x.time));
+    return `${head}<section class="card"><div class="nav"><button data-sschedym="-1" aria-label="지난달">‹</button><b>${ymLabel(sSchedYM)} 정규 시간표</b><button data-sschedym="1" aria-label="다음 달">›</button></div>
+      ${slotGrid('v:'+curSid,sSchedYM)}
+      ${extra.length?`<div style="margin-top:10px">${extra.map(x=>`<div class="srow"><b>${DOW[x.dow]}요일 ${x.time}</b> ${sTag(x.subj)}</div>`).join('')}</div>`:''}
+      <div class="legend"><span><i style="background:var(--en)"></i>영어</span><span><i style="background:var(--ma)"></i>수학</span></div></section>`}
+  if(sLMode==='week'){const mon=monday(sLDate), week=[...Array(7)].map((_,i)=>add(mon,i));
+    return `${head}<section class="card"><div class="nav"><button data-slstep="-7" aria-label="지난주">‹</button><b>${md(mon)} – ${md(add(mon,6))}</b><button data-slstep="7" aria-label="다음 주">›</button></div>
+      ${mon!==monday(TODAY)?'<p class="muted" style="margin:0 0 6px"><button class="undo" data-sltoday="1" style="padding:0">이번 주로</button></p>':''}
     ${week.map(day=>{const ss=dayLessons(curSid,day);
       return `<div class="slot${day===TODAY?' now':''}"><div class="d">${mdw(day)}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${ss.length?ss.map(s=>{const l=LESSONS.find(x=>x.date===day&&x.subj===s.subj);
-        return `<button class="lk2 chipl" data-slesson="${day}|${s.subj}"><span class="tag ${s.subj}">${s.subj}</span> <b style="font-size:14px">${s.time}</b>${exTag(s)}${l?` <span class="muted">${esc(l.topic)}</span>`:''} <span aria-hidden="true" style="color:var(--mute)">›</span></button>`}).join(''):'<span class="muted">수업 없음</span>'}</div></div>`}).join('')}</section>
-  <section class="card"><h2>수업 피드백</h2>
-    ${LESSONS.filter(l=>l.good).length?'':'<div class="empty">아직 피드백이 없어요.</div>'}${LESSONS.filter(l=>l.good).map(l=>`<div class="fb" style="border-color:var(--${l.subj==='영어'?'en':'ma'})">
-      <button class="lk2" data-slesson="${l.date}|${l.subj}"><span class="tag ${l.subj}">${l.subj}</span> <b style="font-size:14px">${mdw(l.date)}</b> <span class="muted">${esc(l.topic)}</span> ›</button>
-      <p><span class="k">잘한 점</span>${esc(l.good)}</p><p><span class="k">보완할 점</span>${esc(l.next)}</p></div>`).join('')}</section>`;
+        return `<button class="lk2 chipl" data-slesson="${day}|${s.subj}"><span class="tag ${s.subj}">${s.subj}</span> <b style="font-size:14px">${s.time}</b>${exTag(s)}${l&&l.topic?` <span class="muted">${esc(l.topic)}</span>`:''} <span aria-hidden="true" style="color:var(--mute)">›</span></button>`}).join(''):'<span class="muted">수업 없음</span>'}</div></div>`}).join('')}</section>
+    ${(()=>{const xs=LESSONS.filter(l=>l.good&&l.date>=mon&&l.date<=add(mon,6));return xs.length?`<section class="card"><h2>이 주 피드백</h2>${xs.map(fb).join('')}</section>`:''})()}`}
+  const ss=dayLessons(curSid,sLDate), fbs=LESSONS.filter(l=>l.good&&l.date===sLDate);
+  return `${head}<section class="card"><div class="nav"><button data-slstep="-1" aria-label="전날">‹</button><b>${mdw(sLDate)}${sLDate===TODAY?' · 오늘':''}</b><button data-slstep="1" aria-label="다음 날">›</button></div>
+      ${sLDate!==TODAY?'<p class="muted" style="margin:0 0 6px"><button class="undo" data-sltoday="1" style="padding:0">오늘로</button></p>':''}
+      ${ss.length?ss.map(s=>lrow(sLDate,s)).join(''):'<div class="empty">이 날은 수업이 없어요.</div>'}</section>
+    ${fbs.length?`<section class="card"><h2>수업 피드백</h2>${fbs.map(fb).join('')}</section>`:''}
+    ${(()=>{const xs=LESSONS.filter(l=>l.good&&l.date<sLDate).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);return xs.length?`<section class="card"><h2>지난 피드백 <small>최근 3개</small></h2>${xs.map(fb).join('')}</section>`:''})()}`;
 }
 
 function dayCell(day,inMonth){
@@ -1605,6 +1622,10 @@ document.addEventListener('click',async e=>{
   if(d.ltoday){logDate=TODAY;render();return}
   if(d.mmet){mockMetric=d.mmet;render();return}
   if(d.stucolor){const[sid,c]=d.stucolor.split('|');await save(()=>DB.update('profiles',{color:c},{id:U(+sid)}),'시간표 색을 바꿨어요');return}
+  if(d.slmode){sLMode=d.slmode;render();return}
+  if(d.slstep){sLDate=add(sLDate,+d.slstep);render();return}
+  if(d.sltoday){sLDate=TODAY;render();return}
+  if(d.sschedym){sSchedYM=ymAdd(sSchedYM,+d.sschedym);render();return}
   if(d.schedym){schedYM=ymAdd(schedYM,+d.schedym);selSlot=null;render();return}
   if(false&&d.lmonth){const x=D(logDate);x.setDate(1);x.setMonth(x.getMonth()+(+d.lmonth));logDate=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-01`;render();return}
   if(d.lstep){logDate=add(logDate,+d.lstep);render();return}
