@@ -27,6 +27,7 @@
   --en:light-dark(#f2c200,#f5cf3a);--ma:light-dark(#2f9e44,#69db7c);--bad:light-dark(#b3261e,#f2b8b5);--ok:light-dark(#2f6b2a,#9fd49a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+.whos{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}.who{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;color:#2b2b2b;white-space:nowrap}
 /* 한글은 단어 단위로 줄바꿈(글자 하나만 떨어지지 않게), 아주 긴 단어만 쪼갬 */
 body,button,input,select,textarea{word-break:keep-all;overflow-wrap:break-word;line-break:strict}
 .muted,.chip,.btn,.seg button,.glink,small,.stat span,.legend span,th{word-break:keep-all}
@@ -146,6 +147,7 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .memo .mt{white-space:pre-wrap;word-break:break-word;margin-top:6px;font-size:15px;line-height:1.5}
 .tag.mc{background:var(--soft);color:var(--ink)}.tag.mc.방학{background:#e3efe8;color:#00462A}.tag.mc.특이사항{background:#fde8e6;color:#b3261e}
 .form label,.fl{display:grid;gap:4px;font-size:13px;color:var(--mute)}.form .full{grid-column:1/-1}
+.form label:has(>input[type=checkbox]:first-child),.form label:has(>input[type=radio]:first-child){display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--ink)}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;width:100%}
 textarea{min-height:64px;resize:vertical}input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;accent-color:var(--deep)}
 input.gin{width:72px;text-align:right;padding:6px 8px}
@@ -858,8 +860,10 @@ function tWork(){
   return `<div class="head"><h1>과제·채점</h1></div>${seg}
   ${list.map(a=>{const rs=Object.entries(RESULTS[a.id]||{}).filter(([sid])=>stu(+sid)).map(x=>x[1]);
     const done=rs.filter(r=>r.status!=='todo').length, gr=rs.filter(r=>r.status==='graded').length, w=waitingOf(a);
+    const who=Object.keys(RESULTS[a.id]||{}).map(Number).filter(stu).sort((x,y)=>stu(x).name.localeCompare(stu(y).name,'ko'));
     return `<div class="item" style="background:var(--card)"><div class="top">${sTag(a.subj)}<span class="tag type">${a.type}</span>${a.ns?'<span class="tag ns">미반영</span>':''}${w?`<span class="st soon">채점 대기 ${w}</span>`:''}</div>
-      <div class="t">${esc(a.title)}</div><div class="meta"><span>${esc(a.unit)}</span></div>
+      <div class="t">${esc(a.title)}</div>
+      <div class="whos">${who.map(id=>`<span class="who" style="background:${stuColor(id)}">${esc(stu(id).name)}</span>`).join('')}</div><div class="meta"><span>${esc(a.unit)}</span></div>
       <div class="meta"><span>내준 날 ${mdw(a.given)}</span><span>마감 ${mdw(a.due)}</span><span>대상 ${rs.length} · 완료 ${done} · 채점 ${gr}</span></div>
       <div class="acts" style="margin-top:6px"><button class="btn sm" data-grade="${a.id}">채점표</button><button class="btn sm ghost" data-edithw="${a.id}">편집</button><button class="btn sm danger" data-delhw="${a.id}">${armed==='h'+a.id?'정말 삭제':'삭제'}</button></div></div>`}).join('')||'<div class="empty">마감이 남은 과제가 없어요.</div>'}
   ${past.length?`<button class="more" data-pastlist="1">${showPastList?'마감 지난 과제 숨기기':`마감 지난 과제 ${past.length}개 보기`}</button>`:''}`;
