@@ -605,7 +605,7 @@ function borine(){
 const totalOf=r=>{const p=[[r.mid,r.w_mid],[r.fin,r.w_fin],[r.perf,r.w_perf]];if(p.every(([,w])=>w==null))return null;
   if(p.some(([v,w])=>w>0&&v==null))return null;return Math.round(p.reduce((a,[v,w])=>a+(w?v*w/100:0),0)*10)/10};
 const wTxt=r=>[r.w_mid,r.w_fin,r.w_perf].some(x=>x!=null)?`중간 ${r.w_mid??0}% · 기말 ${r.w_fin??0}% · 수행 ${r.w_perf??0}%`:'';
-let TREND_ONLY=false, trendSub=null;
+let mkAddOpen=false, TREND_ONLY=false, trendSub=null;
 // 변화 추이 과목 선택 칩 (전체 + 과목별)
 const trendChips=subs=>subs.length>1?`<div class="chips" style="margin:0 0 8px">${['',...subs].map(s=>`<button class="chip${s?' sub '+esc(s):''}" data-trsub="${esc(s)}" aria-pressed="${(trendSub||'')===s||(!s&&!subs.includes(trendSub))}">${s?esc(s):'전체'}</button>`).join('')}</div>`:'';
 const trendPick=subs=>subs.includes(trendSub)?[trendSub]:subs;
@@ -1173,6 +1173,7 @@ function tStudentDetail(sid){
   ${accessCard(sid)}`;
 }
 
+document.addEventListener('toggle',e=>{if(e.target.id==='mkAddBox')mkAddOpen=e.target.open},true);
 function tLessonPage(){
   const {sid,date,subj}=lessonCtx, s=stu(sid);if(!s){lessonCtx=null;return render()}
   const time=timeOf(sid,date,subj), l=lessonOf(sid,date,subj)||{};
@@ -1188,6 +1189,14 @@ function tLessonPage(){
       <label>시간<input name="time" type="time" value="${mk.time}" step="600" required></label>
       <div class="full acts"><button class="btn" style="flex:2">바꾸기</button><button type="button" class="btn danger" style="flex:1" data-delmakeup="${mk.id}">${armed==='m'+mk.id?'정말 취소':'보충 취소'}</button></div></form>
     <p class="muted" style="margin:8px 0 0;font-size:13px">날짜를 바꾸면 이 수업 기록·할일, 이 학생에게만 낸 이 날 과제도 같이 옮겨요.</p></details>`})()}
+  ${(()=>{const ups=ALL_MAKEUPS.filter(x=>x.sid===sid&&x.date>=TODAY).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
+    return `<details class="card" id="mkAddBox"${mkAddOpen?' open':''}><summary><b>보충수업 추가</b> <span class="muted" style="font-size:13px">${ups.length?`예정 ${ups.length}개`:'예정 없음'}</span></summary>
+    ${ups.map(x=>`<div class="srow"><div><b>${mdw(x.date)}</b> ${x.time} ${sTag(x.subj)}</div><button class="btn sm danger" data-delmakeup="${x.id}">${armed==='m'+x.id?'정말 취소':'취소'}</button></div>`).join('')}
+    <form id="makeupForm" class="form" data-sid="${sid}" style="margin-top:10px">
+      <label>날짜<input name="date" type="date" value="${date<TODAY?TODAY:add(date,1)}" required></label>
+      <label>시간<input name="time" type="time" value="${time||'18:00'}" step="600" required></label>
+      <label>과목<select name="subj">${(s.subjects.length?s.subjects:['영어','수학']).map(x=>`<option${x===subj?' selected':''}>${x}</option>`).join('')}</select></label>
+      <button class="btn">보충수업 추가</button></form></details>`})()}
   ${(()=>{const l=lessonOf(sid,date,subj)||{};return `<section class="card"><h2>출결</h2><form id="attendForm" class="form">
     <div class="full seg" role="group" aria-label="출결" style="margin:0">${['출석','결석'].map(v=>`<button type="button" data-attend="${v}" aria-pressed="${l.attend===v}">${v}</button>`).join('')}</div>
     <input type="hidden" name="attend" value="${l.attend||''}">
@@ -1534,12 +1543,12 @@ document.addEventListener('submit',async e=>{
         for(const t of todosOf(sid,od,sj))await DB.update('teacher_todos',{lesson_date:nd},{id:t.id});
         for(const a of ASSIGN.filter(a=>a.given===od&&a.subj===sj&&a.due>=nd&&Object.keys(RESULTS[a.id]||{}).length===1&&RESULTS[a.id][sid]))await DB.update('assignments',{given:nd},{id:a.id});
       }},`${mdw(nd)} ${nt}로 옮겼어요`);
-    if(ok!==false){mkEdit=false;lessonCtx={sid,date:nd,subj:sj};render()}return}
+    if(ok!==false){mkEdit=false;mkAddOpen=false;lessonCtx={sid,date:nd,subj:sj};render()}return}
   if(f.id==='memoForm'){const t=g('text').trim();if(!t){toast('내용을 써 주세요');return}
     await save(()=>DB.insert('student_memos',{student_id:U(+f.dataset.sid),category:g('cat'),text:t}),'메모를 남겼어요');return}
   if(f.id==='memoEditForm'){const t=g('text').trim();if(!t){toast('내용을 써 주세요');return}
     memoEdit=null;await save(()=>DB.update('student_memos',{category:g('cat'),text:t,updated_at:new Date().toISOString()},{id:+f.dataset.id}),'메모를 고쳤어요');return}
-  if(f.id==='makeupForm'){const sid=+f.dataset.sid;if(!g('date')||!g('time')){toast('날짜와 시간을 넣어 주세요');return}
+  if(f.id==='makeupForm'){const sid=+f.dataset.sid;mkAddOpen=!!lessonCtx;if(!g('date')||!g('time')){toast('날짜와 시간을 넣어 주세요');return}
     await save(()=>DB.insert('makeup_lessons',{student_id:U(sid),date:g('date'),time:g('time'),subject:g('subj')}),`${mdw(g('date'))} ${g('time')} 보충수업을 넣었어요`);return}
   if(f.id==='slotAddForm'){const[dd,t]=selSlot.split('|'),dow=+dd,sid=+g('sid');
     if(schedAt(schedYM).some(x=>x.dow===dow&&x.time===t&&stu(x.sid))){toast('이미 다른 학생 수업이 있는 시간이에요');return}
@@ -1646,7 +1655,7 @@ document.addEventListener('click',async e=>{
   if(d.sdetail){ttab='students';editHw=null;showAllHw=false;stuDetail=+d.sdetail;lessonCtx=null;armed=null;pinNotice=null;render();window.scrollTo(0,0);return}
   if(d.sback){stuDetail=null;pinNotice=null;render();return}
   if(d.open){const[sid,date,subj]=d.open.split('|');backTo=lessonCtx?backTo:(ttab==='students'&&stuDetail!=null?'detail':ttab==='today'?'today':'lessons');
-    if(backTo==='detail')stuDetail=+sid;lessonCtx={sid:+sid,date,subj};gradeId=null;render();window.scrollTo(0,0);return}
+    if(backTo==='detail')stuDetail=+sid;mkAddOpen=false;lessonCtx={sid:+sid,date,subj};gradeId=null;render();window.scrollTo(0,0);return}
   if(d.lback){lessonCtx=null;render();window.scrollTo(0,0);return}
   if(d.todo){const t=TODOS.find(x=>x.id===+d.todo);await save(()=>DB.update('teacher_todos',{done:!t.done,done_at:!t.done?new Date().toISOString():null},{id:t.id}),!t.done?'할일 완료':null);return}
   if(d.deltodo){await save(()=>DB.remove('teacher_todos',{id:+d.deltodo}));return}
