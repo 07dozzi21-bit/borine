@@ -1772,7 +1772,13 @@ document.addEventListener('click',async e=>{
   else if(d.term){term=d.term;render()}
 });
 // 다른 앱 갔다가 돌아오면 최신 데이터로
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&role){try{await loadAll();render()}catch(e){}}});
+// 쓰던 내용이 있으면(입력칸 값이 처음과 다르면) 화면을 다시 그리거나 새로고침하지 않음
+function hasDraft(){const r=document.getElementById('app')||document.body;return [...r.querySelectorAll('input,textarea,select')].some(e=>{if(e.disabled||e.type==='hidden'||e.type==='file')return false;
+  if(e.type==='checkbox'||e.type==='radio')return e.checked!==e.defaultChecked;if(e.tagName==='SELECT'){if(e.multiple)return [...e.options].some(o=>o.selected!==o.defaultSelected);const d=[...e.options].findIndex(o=>o.defaultSelected);return e.selectedIndex!==(d<0?0:d)}return e.value!==e.defaultValue})||!!todoSheet}
+let __hiddenAt=0;
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='hidden'){__hiddenAt=Date.now();return}
+  if(!role||Date.now()-__hiddenAt<3*60*1000)return; // 3분 안에 돌아오면 그대로
+  try{await loadAll();if(!hasDraft())render()}catch(e){}});
 
 // ===================== 홈 화면에 추가 안내 =====================
 let installEvt=null;
@@ -1800,11 +1806,11 @@ document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.pre
 let __ver=null;
 const verOf=async()=>{try{const t=await (await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html',{cache:'no-store'})).text();let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h}catch(_){return null}};
 async function checkUpdate(){const v=await verOf();if(v==null)return;if(__ver==null){__ver=v;return}
-  if(v!==__ver){const busyNow=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||todoSheet;
+  if(v!==__ver){const busyNow=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||hasDraft();
     if(busyNow)return;toast('새 버전으로 바꾸는 중…');setTimeout(()=>location.reload(),600)}}
 checkUpdate();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
-setInterval(()=>{if(document.visibilityState==='visible')checkUpdate()},30*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-__hiddenAt>=10*60*1000)checkUpdate()}); // 10분 넘게 나가 있다 돌아왔을 때만
+setInterval(()=>{if(document.visibilityState==='visible')checkUpdate()},60*60*1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 addEventListener('hashchange',()=>location.reload());
 (async()=>{
