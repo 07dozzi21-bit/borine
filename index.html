@@ -825,6 +825,13 @@ function tLessons(){
     <section class="card"><h2>정규 시간표 <small>매주 반복</small></h2><table><thead><tr><th>요일</th><th>시간</th><th>과목</th><th>학생</th><th></th></tr></thead><tbody>
       ${rows.map(r=>`<tr><td><b>${DOW[r.dow]}</b></td><td>${r.time}</td><td>${sTag(r.subj)}</td><td>${esc(stu(r.sid).name)}</td><td class="num"><button class="btn sm danger" data-delsched="${r.id}" aria-label="삭제">×</button></td></tr>`).join('')}</tbody></table></section>`;
   }
+  const mkBox=day=>`<details class="card" id="mkAddBox"${mkAddOpen?' open':''}><summary><b>보충수업 추가</b></summary>
+    <form id="makeupForm" class="form" style="margin-top:10px">
+      <label>학생<select name="sid">${STUDENTS.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+      <label>과목<select name="subj"><option>영어</option><option>수학</option></select></label>
+      <label>날짜<input name="date" type="date" value="${day}" required></label>
+      <label>시간<input name="time" type="time" value="18:00" step="600" required></label>
+      <button class="btn full">보충수업 추가</button></form></details>`;
   const lrow=(o,day)=>{const l=lessonOf(o.sid,day,o.subj)||{},td=todosOf(o.sid,day,o.subj).filter(t=>!t.done).length;
     return `<button class="lrow${isAbs(l)?' abs':''}" data-open="${lkey(o.sid,day,o.subj)}"><span class="d">${o.time}</span><span style="flex:1;text-align:left;min-width:0"><b>${esc(stu(o.sid).name)}</b> ${sTag(o.subj)}${exTag(o)} <span class="muted">${esc(l.topic||'')}</span>${absTxt(l)}</span>
       <span class="badges">${l.good?'<i class="b ok">피드백 ✓</i>':''}${td?`<i class="b todo">할일 ${td}</i>`:''}</span></button>`};
@@ -833,13 +840,13 @@ function tLessons(){
     <section class="card"><div class="nav"><button data-lstep="-7" aria-label="지난주">‹</button><b>${mdw(m0)} – ${mdw(days[6])}</b><button data-lstep="7" aria-label="다음 주">›</button></div>
       <p class="muted" style="margin:0">${m0===monday(TODAY)?"이번 주":"이 주"} 수업 ${n}개 · 수업을 누르면 기록·과제·할일${m0!==monday(TODAY)?` · <button class="undo" data-ltoday="1" style="padding:0">이번 주로</button>`:''}</p></section>
     ${occs.map(([d,o])=>`<section class="card${d===TODAY?' wk-today':''}"><h2>${mdw(d)}${d===TODAY?' <small>오늘</small>':''} <small>${o.length?o.length+'개':''}</small></h2>
-      ${o.length?o.map(x=>lrow(x,d)).join(''):'<div class="empty" style="padding:4px 0">수업 없음</div>'}</section>`).join('')}`;
+      ${o.length?o.map(x=>lrow(x,d)).join(''):'<div class="empty" style="padding:4px 0">수업 없음</div>'}</section>`).join('')}${mkBox(m0<TODAY&&TODAY<=days[6]?TODAY:m0)}`;
   }
   const occ=occurrences(logDate);
   return `<div class="head"><h1>수업</h1></div>${seg}
   <section class="card"><div class="nav"><button data-lstep="-1" aria-label="이전 날">‹</button><b>${mdw(logDate)}${logDate===TODAY?' · 오늘':''}</b><button data-lstep="1" aria-label="다음 날">›</button></div>
     ${occ.length?`<p class="muted" style="margin:0">수업 ${occ.length}개 · 수업을 누르면 기록·과제·할일을 입력해요.${logDate!==TODAY?' <button class="undo" data-ltoday="1" style="padding:0">오늘로</button>':''}</p>`:`<div class="empty">이 날은 수업이 없어요.${logDate!==TODAY?' <button class="undo" data-ltoday="1" style="padding:0">오늘로</button>':''}</div>`}</section>
-  ${occ.length?`<section class="card">${occ.map(o=>lrow(o,logDate)).join('')}</section>`:''}`;
+  ${occ.length?`<section class="card">${occ.map(o=>lrow(o,logDate)).join('')}</section>`:''}${mkBox(logDate)}`;
 }
 
 function tWork(){
@@ -1557,7 +1564,7 @@ document.addEventListener('submit',async e=>{
     await save(()=>DB.insert('student_memos',{student_id:U(+f.dataset.sid),category:g('cat'),text:t}),'메모를 남겼어요');return}
   if(f.id==='memoEditForm'){const t=g('text').trim();if(!t){toast('내용을 써 주세요');return}
     memoEdit=null;await save(()=>DB.update('student_memos',{category:g('cat'),text:t,updated_at:new Date().toISOString()},{id:+f.dataset.id}),'메모를 고쳤어요');return}
-  if(f.id==='makeupForm'){const sid=+f.dataset.sid;mkAddOpen=!!lessonCtx;if(!g('date')||!g('time')){toast('날짜와 시간을 넣어 주세요');return}
+  if(f.id==='makeupForm'){const sid=f.dataset.sid?+f.dataset.sid:+g('sid');mkAddOpen=!!f.closest('#mkAddBox');if(!g('date')||!g('time')){toast('날짜와 시간을 넣어 주세요');return}
     await save(()=>DB.insert('makeup_lessons',{student_id:U(sid),date:g('date'),time:g('time'),subject:g('subj')}),`${mdw(g('date'))} ${g('time')} 보충수업을 넣었어요`);return}
   if(f.id==='slotAddForm'){const[dd,t]=selSlot.split('|'),dow=+dd,sid=+g('sid');
     if(schedAt(schedYM).some(x=>x.dow===dow&&x.time===t&&stu(x.sid))){toast('이미 다른 학생 수업이 있는 시간이에요');return}
