@@ -568,8 +568,8 @@ function borine(){
   const notes=[];
   if(avg!=null)notes.push(`${gPer==='전체'?'지금까지':gPer==='주간'?(start===monday(TODAY)?'이번 주':'이 주'):(start.slice(0,7)===TODAY.slice(0,7)?'이번 달':'이 달')} 평균 정답률은 ${avg}%${pAvg!=null?`로 ${pLabel}보다 ${Math.abs(avg-pAvg).toFixed(1)}%p ${avg>=pAvg?'올랐어요':'내렸어요'}`:'예요'}.`);
   if(bySubj.length===2&&bySubj.every(x=>x.v!=null)){const[h,l]=[...bySubj].sort((a,b)=>b.v-a.v);if(h.v-l.v>=5)notes.push(`${h.s}(${h.v}%)가 ${l.s}(${l.v}%)보다 강해요.`)}
-  if(strong[0])notes.push(`가장 잘한 단원은 ${strong[0].unit}(${rate(strong[0])}%)이에요.`);
-  if(weak.length)notes.push(`${weak.map(a=>a.unit).slice(0,2).join(', ')}은(는) 다시 볼 필요가 있어요.`);
+  if(strong[0])notes.push(`가장 잘한 과제는 '${strong[0].title}'(${rate(strong[0])}%)이에요.`);
+  if(weak.length)notes.push(`${weak.map(a=>`'${a.title}'`).slice(0,2).join(', ')}은(는) 다시 볼 필요가 있어요.`);
   if(hw.length&&hwDone.length<hw.length)notes.push(`숙제평가 ${hw.length-hwDone.length}개를 아직 완료하지 않았어요.`);
   else if(hw.length)notes.push(`숙제평가는 모두 완료했어요${onTime.length===hwDone.length?', 마감도 다 지켰어요':''}.`);
   return `<div class="seg" role="group" aria-label="기간">${['전체','주간','월간'].map(k=>`<button data-gper="${k}" aria-pressed="${gPer===k}">${k}</button>`).join('')}</div>
@@ -587,8 +587,8 @@ function borine(){
   ${byLv.length?`<section class="card"><h2>난이도별 정답률</h2>${byLv.map(([v,r,n])=>`<div class="sbar"><span class="tag lvt lvt${v}">난이도 ${v}</span><div class="track"><i style="width:${r}%"></i></div><b>${r}%</b><span class="muted" style="font-size:12px">${n}건</span></div>`).join('')}</section>`:''}
   ${g.length>1?`<section class="card"><h2>정답률 추이 <small>마감일 순</small></h2>${lineChart(subs.map(s=>({color:col(s),labels:true,values:g.map(a=>a.subj===s?rate(a):null)})),g.map(a=>md(a.due)))}
     <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}</div></section>`:''}
-  ${g.length?`<section class="card"><h2>잘한 단원 <small>정답률 80% 이상</small></h2>${strong.length?strong.map(a=>`<div class="weak"><span class="tag ${a.subj}">${a.subj}</span><span><b>${esc(a.unit)}</b><div class="muted" style="font-size:12px">${a.type} · ${esc(a.title)}</div></span><span class="n" style="color:var(--ok)">${rate(a)}%</span></div>`).join(''):'<div class="empty" style="padding:10px 0">아직 없어요.</div>'}</section>
-  <section class="card"><h2>보충 필요 항목 <small>정답률 50% 이하</small></h2>${weak.length?weak.map(a=>`<div class="weak"><span class="tag ${a.subj}">${a.subj}</span><span><b>${esc(a.unit)}</b><div class="muted" style="font-size:12px">${a.type} · ${esc(a.title)} · 마감 ${md(a.due)}</div></span><span class="n">${rate(a)}%</span></div>`).join(''):'<div class="empty" style="padding:10px 0">정답률 50% 이하인 과제가 없어요.</div>'}</section>`:''}
+  ${g.length?`<section class="card"><h2>잘한 과제 <small>정답률 80% 이상</small></h2>${strong.length?strong.map(a=>`<div class="weak"><span class="tag ${a.subj}">${a.subj}</span><span><b>${esc(a.title)}</b> ${lvTag(a)}<div class="muted" style="font-size:12px">${a.type} · ${esc(a.unit)}</div></span><span class="n" style="color:var(--ok)">${rate(a)}%</span></div>`).join(''):'<div class="empty" style="padding:10px 0">아직 없어요.</div>'}</section>
+  <section class="card"><h2>보충 필요 과제 <small>정답률 50% 이하</small></h2>${weak.length?weak.map(a=>`<div class="weak"><span class="tag ${a.subj}">${a.subj}</span><span><b>${esc(a.title)}</b> ${lvTag(a)}<div class="muted" style="font-size:12px">${a.type} · ${esc(a.unit)} · 마감 ${md(a.due)}</div></span><span class="n">${rate(a)}%</span></div>`).join(''):'<div class="empty" style="padding:10px 0">정답률 50% 이하인 과제가 없어요.</div>'}</section>`:''}
   ${units.length?`<section class="card"><h2>단원평가 <small>나 · 경남 · 전국 평균</small></h2>
     ${units.map(a=>`<div style="margin-top:12px"><div><span class="tag ${a.subj}">${a.subj}</span> <b>${esc(a.title)}</b> <span class="muted">${md(a.due)}</span></div>
       <div class="cmp"><span>나</span><div class="b me" style="width:${a.score/a.max*100}%"></div><span class="v">${a.score}</span>
