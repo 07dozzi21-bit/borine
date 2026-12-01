@@ -1204,7 +1204,7 @@ function tLessonPage(){
       <label>시간<input name="time" type="time" value="${mk.time}" step="600" required></label>
       <div class="full acts"><button class="btn" style="flex:2">바꾸기</button><button type="button" class="btn danger" style="flex:1" data-delmakeup="${mk.id}">${armed==='m'+mk.id?'정말 취소':'보충 취소'}</button></div></form>
     <p class="muted" style="margin:8px 0 0;font-size:13px">날짜를 바꾸면 이 수업 기록·할일, 이 학생에게만 낸 이 날 과제도 같이 옮겨요.</p></details>`})()}
-  ${(()=>{const ups=ALL_MAKEUPS.filter(x=>x.sid===sid&&x.date>=TODAY).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
+  ${(()=>{if(ALL_MAKEUPS.some(m=>m.sid===sid&&m.date===date&&m.subj===subj))return '';const ups=ALL_MAKEUPS.filter(x=>x.sid===sid&&x.date>=TODAY).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
     return `<details class="card" id="mkAddBox"${mkAddOpen?' open':''}><summary><b>보충수업 추가</b> <span class="muted" style="font-size:13px">${ups.length?`예정 ${ups.length}개`:'예정 없음'}</span></summary>
     ${ups.map(x=>`<div class="srow"><div><b>${mdw(x.date)}</b> ${x.time} ${sTag(x.subj)}</div><button class="btn sm danger" data-delmakeup="${x.id}">${armed==='m'+x.id?'정말 취소':'취소'}</button></div>`).join('')}
     <form id="makeupForm" class="form" data-sid="${sid}" style="margin-top:10px">
