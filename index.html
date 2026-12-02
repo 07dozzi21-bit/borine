@@ -27,6 +27,7 @@
   --en:light-dark(#f2c200,#f5cf3a);--ma:light-dark(#2f9e44,#69db7c);--bad:light-dark(#b3261e,#f2b8b5);--ok:light-dark(#2f6b2a,#9fd49a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+.tpick{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
 .tag.lvt{background:#EEE7F8;color:#5B4A86;font-size:12px;padding:2px 8px;font-weight:600}.tag.lvtA{background:#DDF0E3;color:#2F6B45}.tag.lvtB{background:#E3EEF8;color:#2F5677}.tag.lvtC{background:#FBEFD9;color:#8A5A12}.tag.lvtD{background:#F8E0E0;color:#8E3434}
 .whos{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}.who{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;color:#2b2b2b;white-space:nowrap}
 /* 한글은 단어 단위로 줄바꿈(글자 하나만 떨어지지 않게), 아주 긴 단어만 쪼갬 */
@@ -689,6 +690,11 @@ function lessonOf(sid,date,subj){return ALL_LESSONS.find(l=>l.sid===sid&&l.date=
 const LEVELS=['A','B','C','D'];
 const lvTag=a=>a&&a.lv?`<span class="tag lvt lvt${a.lv}">난이도 ${a.lv}</span>`:'';
 const lvSel=(cur,type)=>`<label id="lvBox">난이도<select name="lv"><option value="">선택 안 함</option>${LEVELS.map(x=>`<option${x===cur?' selected':''}>${x}</option>`).join('')}</select></label>`;
+// 보충수업 시간 고르기: 오전 9시 ~ 밤 11시, 5분 단위
+function tPick(v){const [h0,m0]=(v||'18:00').split(':').map(Number);const hs=[];for(let h=9;h<=23;h++)hs.push(h);if(!hs.includes(h0))hs.unshift(h0);
+  const ms=[];for(let m=0;m<60;m+=5)ms.push(m);if(!ms.includes(m0))ms.push(m0),ms.sort((a,b)=>a-b);const p2=n=>String(n).padStart(2,'0');
+  const hl=h=>h<12?`오전 ${h}시`:h===12?'낮 12시':`오후 ${h-12}시`;
+  return `<label class="full">시간<span class="tpick"><select data-tp="h" aria-label="시">${hs.map(h=>`<option value="${p2(h)}"${h===h0?' selected':''}>${hl(h)}</option>`).join('')}</select><select data-tp="m" aria-label="분">${ms.map(m=>`<option value="${p2(m)}"${m===m0?' selected':''}>${p2(m)}분</option>`).join('')}</select><input type="hidden" name="time" value="${p2(h0)}:${p2(m0)}"></span></label>`}
 const isAbs=l=>!!(l&&l.attend==='결석');
 // 출석률: 기간 안의 지난 수업(정규+보충) 중 결석 아닌 비율. 전체 기간은 최근 90일
 function attendStats(sid,s0,e0,subs){const from=s0||add(TODAY,-90), to=e0&&e0<TODAY?e0:TODAY;let n=0,ab=0;
@@ -830,7 +836,7 @@ function tLessons(){
       <label>학생<select name="sid">${STUDENTS.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
       <label>과목<select name="subj"><option>영어</option><option>수학</option></select></label>
       <label>날짜<input name="date" type="date" value="${day}" required></label>
-      <label>시간<input name="time" type="time" value="18:00" step="600" required></label>
+      ${tPick('18:00')}
       <button class="btn full">보충수업 추가</button></form></details>`;
   const lrow=(o,day)=>{const l=lessonOf(o.sid,day,o.subj)||{},td=todosOf(o.sid,day,o.subj).filter(t=>!t.done).length;
     return `<button class="lrow${isAbs(l)?' abs':''}" data-open="${lkey(o.sid,day,o.subj)}"><span class="d">${o.time}</span><span style="flex:1;text-align:left;min-width:0"><b>${esc(stu(o.sid).name)}</b> ${sTag(o.subj)}${exTag(o)} <span class="muted">${esc(l.topic||'')}</span>${absTxt(l)}</span>
@@ -1187,7 +1193,7 @@ function tStudentDetail(sid){
       <button class="btn sm danger" data-delmakeup="${x.id}">${armed==='m'+x.id?'정말 취소':'취소'}</button></div>`).join('')||'<div class="empty" style="padding:8px 0">예정된 보충수업이 없어요.</div>'}
     <form id="makeupForm" class="form" data-sid="${sid}" style="margin-top:10px">
       <label>날짜<input name="date" type="date" value="${TODAY}" required></label>
-      <label>시간<input name="time" type="time" value="18:00" required></label>
+      ${tPick('18:00')}
       <label>과목<select name="subj">${(s.subjects.length?s.subjects:['영어','수학']).map(x=>`<option>${x}</option>`).join('')}</select></label>
       <button class="btn">보충수업 추가</button></form></section>
   <section class="card"><h2>다가오는 수업 <small>수업을 누르면 기록·과제·할일</small></h2>${next.length?next.map(row).join(''):'<div class="empty">일주일 안에 수업이 없어요.</div>'}</section>
@@ -1198,6 +1204,7 @@ function tStudentDetail(sid){
   ${accessCard(sid)}`;
 }
 
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.tp){const w=t.closest('.tpick');w.querySelector('input[name=time]').value=w.querySelector('[data-tp=h]').value+':'+w.querySelector('[data-tp=m]').value}},true);
 document.addEventListener('toggle',e=>{if(e.target.id==='mkAddBox')mkAddOpen=e.target.open;if(e.target.id==='hwNewBox')hwNewOpen=e.target.open},true);
 function tLessonPage(){
   const {sid,date,subj}=lessonCtx, s=stu(sid);if(!s){lessonCtx=null;return render()}
@@ -1211,7 +1218,7 @@ function tLessonPage(){
     return `<details class="card"${mkEdit?' open':''}><summary><b>보충수업 날짜·시간 바꾸기</b> <span class="muted" style="font-size:13px">${mdw(mk.date)} ${mk.time}</span></summary>
     <form id="mkMoveForm" class="form" data-id="${mk.id}" style="margin-top:12px">
       <label>날짜<input name="date" type="date" value="${mk.date}" required></label>
-      <label>시간<input name="time" type="time" value="${mk.time}" step="600" required></label>
+      ${tPick(mk.time)}
       <div class="full acts"><button class="btn" style="flex:2">바꾸기</button><button type="button" class="btn danger" style="flex:1" data-delmakeup="${mk.id}">${armed==='m'+mk.id?'정말 취소':'보충 취소'}</button></div></form>
     <p class="muted" style="margin:8px 0 0;font-size:13px">날짜를 바꾸면 이 수업 기록·할일, 이 학생에게만 낸 이 날 과제도 같이 옮겨요.</p></details>`})()}
   ${(()=>{if(ALL_MAKEUPS.some(m=>m.sid===sid&&m.date===date&&m.subj===subj))return '';const ups=ALL_MAKEUPS.filter(x=>x.sid===sid&&x.date>=TODAY).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
@@ -1219,7 +1226,7 @@ function tLessonPage(){
     ${ups.map(x=>`<div class="srow"><div><b>${mdw(x.date)}</b> ${x.time} ${sTag(x.subj)}</div><button class="btn sm danger" data-delmakeup="${x.id}">${armed==='m'+x.id?'정말 취소':'취소'}</button></div>`).join('')}
     <form id="makeupForm" class="form" data-sid="${sid}" style="margin-top:10px">
       <label>날짜<input name="date" type="date" value="${date<TODAY?TODAY:add(date,1)}" required></label>
-      <label>시간<input name="time" type="time" value="${time||'18:00'}" step="600" required></label>
+      ${tPick(time||'18:00')}
       <label>과목<select name="subj">${(s.subjects.length?s.subjects:['영어','수학']).map(x=>`<option${x===subj?' selected':''}>${x}</option>`).join('')}</select></label>
       <button class="btn">보충수업 추가</button></form></details>`})()}
   ${(()=>{const l=lessonOf(sid,date,subj)||{};return `<section class="card"><h2>출결</h2><form id="attendForm" class="form">
