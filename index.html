@@ -683,8 +683,10 @@ function my(){
 const sTag=s=>`<span class="tag ${esc(s)}">${esc(s)}</span>`;
 const SUBJ_ORDER=['영어','수학','국어','사회','과학','통합사회','통합과학'];
 const subjSort=(a,b)=>{const i=SUBJ_ORDER.indexOf(a),j=SUBJ_ORDER.indexOf(b);return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b)};
-const subjOf=g=>g('subj')==='기타'?g('subj_etc').slice(0,20):g('subj');
-function setSubj(f,sj){const std=['영어','수학','국어','사회','과학'].includes(sj);f.elements.subj.value=std?sj:'기타';if(f.elements.subj_etc){f.elements.subj_etc.value=std?'':sj;f.querySelector('.subj-etc').hidden=std}}
+const ETC_PH={'영어':'공통영어1, 영어Ⅰ, 영어 독해와 작문 …','수학':'공통수학1, 대수, 확률과 통계 …','국어':'공통국어1, 문학, 화법과 언어 …','사회':'통합사회1, 한국사, 사회와 문화 …','과학':'통합과학1, 물리학, 화학 …','기타':'정보, 한문, 일본어 …'};
+const subjOf=g=>(g('subj_etc')||'').trim().slice(0,20)||(g('subj')==='기타'?'':g('subj'));
+function setSubj(f,sj){const STD=['영어','수학','국어','사회','과학'],std=STD.includes(sj),fm=STD.includes(FAM(sj))?FAM(sj):'기타';f.elements.subj.value=std?sj:fm;if(f.elements.subj_etc){f.elements.subj_etc.value=std?'':sj;etcHint(f)}}
+function etcHint(f){const v=f.elements.subj.value,h=f.querySelector('[data-etchint]'),i=f.elements.subj_etc;if(h)h.textContent=v==='기타'?'(꼭 입력)':`(선택 · 비우면 '${v}'로 저장)`;if(i)i.placeholder=ETC_PH[v]||''}
 // 고등학교 과목(공통국어1, 문학, 대수…)을 교과군으로 묶어 변화 추이를 이어서 보여 줌
 const FAM_BASE=['국어','수학','영어','사회','과학','역사','도덕','기술가정','체육','음악','미술'];
 const FAM=s=>FAM_BASE.includes(s)?s:/영어/.test(s)?'영어':/국어|문학|화법|독서|작문|언어와 ?매체|문법/.test(s)?'국어':/수학|대수|미적분|확률|기하|경제 수학/.test(s)?'수학':/영어/.test(s)?'영어':/과학|물리|화학|생명|지구/.test(s)?'과학':/사회|한국사|지리|윤리|역사|정치|경제|법|문화/.test(s)?'사회':'기타';
@@ -1013,7 +1015,7 @@ function tMock(){const xs=ALL_MOCK.filter(x=>x.sid===schoolSid);
   <section class="card"><h2>${esc(stu(schoolSid)?.name||'')} 모의고사 기록</h2>${mockList(xs,'teacher')}</section>`}
 function schoolFields(defTerm){return `<label>학기<select name="term">${TERM_ORDER.map(t=>`<option${t===defTerm?' selected':''}>${t}</option>`).join('')}</select></label>
     <label>과목<select name="subj">${['영어','수학','국어','사회','과학','기타'].map(x=>`<option>${x}</option>`).join('')}</select></label>
-    <label class="full subj-etc" hidden>과목 이름<input name="subj_etc" maxlength="20" placeholder="한국사, 정보, 일본어 …"></label>
+    <label class="full subj-etc">과목 이름 <small class="muted" data-etchint>(선택 · 비우면 '영어'로 저장)</small><input name="subj_etc" maxlength="20" placeholder="${ETC_PH['영어']}"></label>
     <div class="full" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><span class="muted" style="grid-column:1/-1;font-size:13px">점수 (모두 100점 만점)</span>
       <label>중간고사<input name="mid" type="number" min="0" max="100" step="0.1"></label>
       <label>기말고사<input name="fin" type="number" min="0" max="100" step="0.1"></label>
@@ -1048,9 +1050,12 @@ function nineOf(r){if(r.rank&&r.n)return {v:pctToGrade(r.rank/r.n*100,CUT9),exac
 const levelTerms=sid=>{const g=stu(sid)?.grade||'';return TERM_ORDER.filter(t=>t.startsWith(g.startsWith('고')?'고':'중'))};
 function bulkCard(sid,who){
   const terms=TERM_ORDER, bt=bulkTerm&&terms.includes(bulkTerm)?bulkTerm:(levelTerms(sid).find(t=>t.startsWith(stu(sid)?.grade||'?'))||levelTerms(sid)[0]||'중1-1');
-  const hi=bt.startsWith('고'), ex=ALL_SCHOOL.filter(r=>r.sid===sid&&r.term===bt), base=hi?REPORT_SUBJ_HI:REPORT_SUBJ, names=[...base,...ex.map(r=>r.subj).filter(x=>!base.includes(x))];
+  const hi=bt.startsWith('고'), ex=ALL_SCHOOL.filter(r=>r.sid===sid&&r.term===bt), base=hi?REPORT_SUBJ_HI:REPORT_SUBJ, EDIT=['국어','수학','영어'];
+  // 국어·수학·영어 칸은 과목 이름을 바꿀 수 있음(공통국어1, 문학 …). 이미 그런 이름으로 저장된 과목이 있으면 그 칸에 보여 줌
+  const used=new Set(), slot=b=>{if(!EDIT.includes(b)||ex.some(r=>r.subj===b))return b;const r=ex.find(x=>FAM(x.subj)===b&&!base.includes(x.subj)&&!used.has(x.subj));if(r){used.add(r.subj);return r.subj}return b};
+  const baseNames=base.map(slot), names=[...baseNames,...ex.map(r=>r.subj).filter(x=>!baseNames.includes(x))], editable=nm=>!base.includes(nm)||EDIT.includes(nm);
   const row=(nm,i,custom)=>{const r=ex.find(x=>x.subj===nm)||{}, lock=who==='student'&&r.subj&&!r.byStu;
-    return `<tr${lock?' class="muted"':''}><td>${custom?`<input name="b${i}_name" maxlength="20" placeholder="과목" value="${esc(nm||'')}">`:`${esc(nm)}<input type="hidden" name="b${i}_name" value="${esc(nm)}">`}</td>
+    return `<tr${lock?' class="muted"':''}><td>${custom?`<input name="b${i}_name" maxlength="20" placeholder="${EDIT.includes(FAM(nm))&&nm?esc(FAM(nm))+' 과목명':'과목'}" value="${esc(nm||'')}"${lock?' readonly':''}>${r.subj?`<input type="hidden" name="b${i}_orig" value="${esc(r.subj)}">`:''}`:`${esc(nm)}<input type="hidden" name="b${i}_name" value="${esc(nm)}">`}</td>
       <td><select name="b${i}_lv"${lock?' disabled':''}>${['','A','B','C','D','E','P'].map(v=>`<option${v===(r.lv||'')?' selected':''}>${v}</option>`).join('')}</select></td>
       ${hi?`<td><select name="b${i}_rg"${lock?' disabled':''}>${['',...Array.from({length:gradeSys(sid)},(_,k)=>k+1)].map(v=>`<option${String(v)===String(r.rg??'')?' selected':''}>${v}</option>`).join('')}</select></td>`
         :`<td><input name="b${i}_cv" type="number" min="0" max="9" inputmode="numeric" value="${r.conv??''}"${lock?' disabled':''}></td>`}
@@ -1061,7 +1066,7 @@ function bulkCard(sid,who){
     <form id="bulkForm" data-sid="${sid}" data-who="${who}" data-n="${n+2}" style="margin-top:12px">
       <label class="fl">학기<select name="term" data-bulkterm="1">${terms.map(t=>`<option${t===bt?' selected':''}>${t}</option>`).join('')}</select></label>
       <div style="overflow-x:auto;margin-top:10px"><table class="btab"><thead><tr><th>과목</th><th>성취도</th><th>${hi?`등급<small style="font-weight:400">(${gradeSys(sid)}등급제)</small>`:'환산'}</th><th>점수</th><th>평균</th></tr></thead>
-      <tbody>${names.map((nm,i)=>row(nm,i,!base.includes(nm))).join('')}${row('',n,true)}${row('',n+1,true)}</tbody></table></div>
+      <tbody>${names.map((nm,i)=>row(nm,i,editable(nm))).join('')}${row('',n,true)}${row('',n+1,true)}</tbody></table></div>
       <p class="muted" style="font-size:13px;margin:8px 0">빈칸이거나 0점·성취도 없음인 과목은 저장하지 않아요.</p>
       <button class="btn full" style="width:100%">이 학기 저장</button></form></details>`;
 }
@@ -1484,7 +1489,7 @@ const newPin=()=>String(Math.floor(Math.random()*10000)).padStart(4,'0');
 
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.name==='subj'&&t.form&&t.form.querySelector('.subj-etc')){const box=t.form.querySelector('.subj-etc');box.hidden=t.value!=='기타';if(!box.hidden)box.querySelector('input').focus()}
+  if(t.name==='subj'&&t.form&&t.form.querySelector('.subj-etc')){etcHint(t.form);if(t.value==='기타')t.form.elements.subj_etc.focus()}
   if(t.dataset&&t.dataset.mockexam){const f=t.form;const y=+f.elements.y.value;if(y>=2000&&y<=2100){mockSel={y,m:+f.elements.m.value,kind:f.elements.kind.value};render()}return}
   if(t.dataset&&t.dataset.bulkterm){bulkTerm=t.value;render();return}
   if(t.id==='mgSid'){mSid=+t.value;pinNotice=null;armed=null;render();return}
@@ -1549,17 +1554,18 @@ document.addEventListener('submit',async e=>{
     await save(()=>DB.upsert('mock_exams',rows,'student_id,year,month,kind,subject'),`${String(y).slice(2)}.${m} ${kind} ${rows.length}과목 저장했어요${skipped?` (확인된 ${skipped}과목은 그대로)`:''}`);return}
   if(f.id==='bulkForm'){const sid=+f.dataset.sid, mine=f.dataset.who==='student', n=+f.dataset.n, term=g('term');
     if(mine&&preview){toast('미리보기에서는 입력할 수 없어요');return}
-    const rows=[];let skipped=0, bad='';
+    const rows=[], renamed=[];let skipped=0, bad='';
     for(let i=0;i<n;i++){const el=k=>f.elements['b'+i+'_'+k];if(!el('name'))continue;const nm=(el('name').value||'').trim().slice(0,20);
       const lv=el('lv')?.value||'', cv=el('cv')?(el('cv').value===''?null:+el('cv').value):undefined, rg=el('rg')?(el('rg').value===''?null:+el('rg').value):undefined, raw=el('raw')?.value===''?null:+el('raw').value, av=el('avg')?(el('avg').value===''?null:+el('avg').value):undefined;
       if(!nm||(!lv&&!raw&&!rg))continue;
       if(raw!=null&&(raw<0||raw>100)){bad=nm+' 점수는 0~100';break}if(av!=null&&av!==undefined&&(av<0||av>100)){bad=nm+' 평균은 0~100';break}if(cv!=null&&cv!==undefined&&(cv<0||cv>9||!Number.isInteger(cv))){bad=nm+' 환산점수는 0~9 정수';break}
       const ex=ALL_SCHOOL.find(x=>x.sid===sid&&x.term===term&&x.subj===nm);if(mine&&ex&&!ex.byStu){skipped++;continue}
+      const orig=el('orig')?.value;if(orig&&orig!==nm&&!(mine&&ALL_SCHOOL.find(x=>x.sid===sid&&x.term===term&&x.subj===orig&&!x.byStu)))renamed.push(orig);
       rows.push({student_id:U(sid),term,subject:nm,lv,sem_raw:raw,by_student:mine,...(cv!==undefined?{conv:cv}:{}),...(rg!==undefined?{rgrade:rg}:{}),...(av!==undefined?{avg:av}:{})})}
     if(bad){toast(bad+'로 넣어 주세요');return}
     if(!rows.length){toast(skipped?'선생님이 확인한 과목만 있어서 바꿀 게 없어요':'입력한 과목이 없어요');return}
     bulkTerm=term;
-    await save(()=>DB.upsert('school_grades',rows,'student_id,term,subject'),`${term} ${rows.length}과목 저장했어요${skipped?` (확인된 ${skipped}과목은 그대로)`:''}`);return}
+    await save(async()=>{await DB.upsert('school_grades',rows,'student_id,term,subject');for(const o of renamed)await DB.remove('school_grades',{student_id:U(sid),term,subject:o})},`${term} ${rows.length}과목 저장했어요${skipped?` (확인된 ${skipped}과목은 그대로)`:''}`);return}
   if(f.id==='nsForm'){const sid=+f.dataset.sid, mine=f.dataset.who==='student';if(mine&&preview){toast('미리보기에서는 입력할 수 없어요');return}
     const num3=k=>{const v=f.elements[k]?.value;return v===''||v==null?null:+v};
     const sem={};levelTerms(sid).forEach(t=>{const v=num3('sem_'+t);if(v!=null)sem[t]=v});
