@@ -273,7 +273,7 @@ const PASTEL=['#F5B5E1','#FFD3DC','#FFCB99','#FFE7A1','#BFE3F7','#A9B9E0','#CDEB
 const PASTEL_NAME={'#F5B5E1':'핑크','#FFD3DC':'분홍','#FFCB99':'주황','#FFE7A1':'노랑','#BFE3F7':'하늘','#A9B9E0':'네이비','#CDEBB8':'연두','#D9C8F2':'라벤더','#BDE8DD':'민트'};
 const stuColor=sid=>{const s=stu(sid);if(s&&s.color)return s.color;const i=STUDENTS.findIndex(x=>x.id===sid);return PASTEL[(i<0?0:i)%PASTEL.length]};
 const ALL_SCHEDULE=[], ALL_LESSONS=[], ASSIGN=[], RESULTS={}, ALL_SCHOOL=[];
-const TYPES=['개념평가','맞춤평가','숙제평가','단원평가','내신모고','기출평가'];
+const TYPES=['개념평가','맞춤평가','숙제평가','단원평가','내신모고','기출평가','독서평가'];
 const GRADES=['중1','중2','중3','고1','고2','고3'];
 const gradeChips=(name,cur,req)=>`<div class="rchips" role="radiogroup">${GRADES.map(g=>`<label><input type="radio" name="${name}" value="${g}"${g===cur?' checked':''}${req?' required':''}><span>${g}</span></label>`).join('')}</div>`;
 const gIdx=g=>{const i=GRADES.indexOf(g);return i<0?99:i};
