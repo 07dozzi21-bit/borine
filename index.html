@@ -617,11 +617,15 @@ function school(){
   if(!TERMS.length) return TREND_ONLY?'<section class="card"><div class="empty">아직 학교 성적이 없어요.</div></section>':`${mySchoolInput()}${nsCard(curSid)}<section class="card"><div class="empty">아직 학교 성적이 없어요. 위에서 직접 입력해 보세요.</div></section>`;
   const avgOf=r=>{const v=[r.mid,r.fin].filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:(r.raw??null)};
   const pctOf=r=>r.rank&&r.n?Math.round(r.rank/r.n*1000)/10:null;
-  const rows=SCHOOL.filter(r=>r.term===term).sort((a,b)=>subjSort(a.subj,b.subj)), subs=[...new Set(SCHOOL.map(r=>r.subj))].sort(subjSort);
-  const col=SUBJ_COL;
+  const rows=SCHOOL.filter(r=>r.term===term).sort((a,b)=>subjSort(a.subj,b.subj));
+  const col=SUBJ_COL, mean=xs=>{const v=xs.filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null};
+  const subs=[...new Set(SCHOOL.map(r=>FAM(r.subj)))].sort(subjSort);
+  // 학기·교과군별로 묶은 값 (과목이 여러 개면 평균)
+  const agg=(t,f)=>{const xs=SCHOOL.filter(x=>x.term===t&&FAM(x.subj)===f);if(!xs.length)return null;
+    return {term:t,n:xs.length,names:xs.map(x=>x.subj),me:mean(xs.map(avgOf)),avg:mean(xs.map(x=>x.avg)),rg:mean(xs.map(x=>x.rg)),lv:xs.length===1?xs[0].lv:'',pct:mean(xs.map(pctOf))}};
   const series=subs.flatMap(s=>[
-    {subj:s,color:col(s),labels:true,values:TERMS.map(t=>avgOf(SCHOOL.find(x=>x.term===t&&x.subj===s)||{}))},
-    {subj:s,color:col(s),dash:true,values:TERMS.map(t=>SCHOOL.find(x=>x.term===t&&x.subj===s)?.avg??null)}]);
+    {subj:s,color:col(s),labels:true,values:TERMS.map(t=>agg(t,s)?.me??null)},
+    {subj:s,color:col(s),dash:true,values:TERMS.map(t=>agg(t,s)?.avg??null)}]);
   const card=r=>{const me=avgOf(r), d=me!=null&&r.avg!=null?me-r.avg:null, p=pctOf(r);
     return `<section class="card"><div class="rowtop"><h2 style="margin:0">${sTag(r.subj)} ${term}${r.byStu?' <i class="b ex">내가 입력 · 확인 전</i>':''}</h2>
       <span class="lv${r.lv||r.rg?'':' none'}">${[r.lv?esc(r.lv)+(/^\d$/.test(r.lv)?'등급':''):'',r.rg?r.rg+'등급':''].filter(Boolean).join(' · ')||'등급 미정'}</span></div>
@@ -635,15 +639,16 @@ function school(){
       ${r.term.startsWith('고')&&gradeSys(r.sid)===5&&nineOf(r)?(()=>{const x=nineOf(r);return `<div class="row" style="border:0;padding-bottom:0"><span>9등급제 환산</span><b>${x.exact?x.v+'등급':'≈ '+x.v+'등급'} <span class="muted" style="font-weight:400;font-size:13px">${x.exact?'석차 기준':'5등급 구간 평균'}</span></b></div>`})():''}
       <div class="row" style="border:0;padding-bottom:0"><span>석차</span><b>${r.rank&&r.n?`${r.rank} / ${r.n}명 <span class="muted">(상위 ${p}%)</span>`:r.n?`– / ${r.n}명`:'–'}</b></div>
       ${(r.mid==null||r.fin==null)&&(r.mid!=null||r.fin!=null)?'<p class="muted" style="margin:4px 0 0">아직 안 본 지필고사가 있어요. 지필 평균은 입력된 시험만으로 계산했어요.</p>':''}</section>`};
-  const analysis=subs.map(s=>{const rs=TERMS.map(t=>SCHOOL.find(x=>x.term===t&&x.subj===s)).filter(Boolean);
+  const analysis=subs.map(s=>{const rs=TERMS.map(t=>agg(t,s)).filter(Boolean);
     if(rs.length<2)return `<li>${sTag(s)} 비교할 학기가 아직 하나뿐이에요.</li>`;
-    const [a,b]=rs.slice(-2), ma=avgOf(a), mb=avgOf(b), out=[];
+    const [a,b]=rs.slice(-2), ma=a.me, mb=b.me, out=[];
     if(ma!=null&&mb!=null)out.push(`평균 ${ma} → ${mb} (${mb-ma>=0?'+':''}${(mb-ma).toFixed(1)}점)`);
     if(ma!=null&&mb!=null&&a.avg!=null&&b.avg!=null){const ga=ma-a.avg,gb=mb-b.avg;out.push(`학교 평균과의 차이 ${ga>=0?'+':''}${ga.toFixed(1)} → ${gb>=0?'+':''}${gb.toFixed(1)}`)}
     if(a.lv&&b.lv)out.push(`${/^\d$/.test(a.lv)?'등급':'성취도'} ${esc(a.lv)} → ${esc(b.lv)}`);
-    if(a.rg&&b.rg)out.push(`등급 ${a.rg} → ${b.rg}${b.rg<a.rg?' ▲':b.rg>a.rg?' ▼':''}`);
-    if(pctOf(a)!=null&&pctOf(b)!=null)out.push(`석차 상위 ${pctOf(a)}% → ${pctOf(b)}%`);
-    return `<li>${sTag(s)} <b>${a.term} → ${b.term}</b><div class="muted" style="margin-top:2px">${out.join(' · ')||'비교할 값이 없어요.'}</div></li>`}).join('');
+    if(a.rg&&b.rg)out.push(`${a.n>1||b.n>1?'평균 ':''}등급 ${a.rg} → ${b.rg}${b.rg<a.rg?' ▲':b.rg>a.rg?' ▼':''}`);
+    if(a.pct!=null&&b.pct!=null)out.push(`석차 상위 ${a.pct}% → ${b.pct}%`);
+    const nm=x=>x.names.length===1&&x.names[0]!==s?esc(x.names[0]):x.names.length>1?`${x.names.length}과목 평균`:'';
+    return `<li>${sTag(s)} <b>${a.term} → ${b.term}</b>${nm(a)||nm(b)?` <span class="muted" style="font-size:13px">(${nm(a)||'-'} → ${nm(b)||'-'})</span>`:''}<div class="muted" style="margin-top:2px">${out.join(' · ')||'비교할 값이 없어요.'}</div></li>`}).join('');
   const shown=trendPick(subs), ser2=series.filter(x=>shown.includes(x.subj));
   const vals=ser2.flatMap(x=>x.values).filter(v=>v!=null), lo=vals.length?Math.max(0,Math.floor((Math.min(...vals)-5)/20)*20):0;
   const trendHtml=`<section class="card"><h2>변화 추이 <small>학기 평균</small></h2>${trendChips(subs)}${lineChart(ser2,TERMS,{min:lo,max:100,unit:''})}
@@ -680,6 +685,9 @@ const SUBJ_ORDER=['영어','수학','국어','사회','과학','통합사회','�
 const subjSort=(a,b)=>{const i=SUBJ_ORDER.indexOf(a),j=SUBJ_ORDER.indexOf(b);return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b)};
 const subjOf=g=>g('subj')==='기타'?g('subj_etc').slice(0,20):g('subj');
 function setSubj(f,sj){const std=['영어','수학','국어','사회','과학'].includes(sj);f.elements.subj.value=std?sj:'기타';if(f.elements.subj_etc){f.elements.subj_etc.value=std?'':sj;f.querySelector('.subj-etc').hidden=std}}
+// 고등학교 과목(공통국어1, 문학, 대수…)을 교과군으로 묶어 변화 추이를 이어서 보여 줌
+const FAM_BASE=['국어','수학','영어','사회','과학','역사','도덕','기술가정','체육','음악','미술'];
+const FAM=s=>FAM_BASE.includes(s)?s:/영어/.test(s)?'영어':/국어|문학|화법|독서|작문|언어와 ?매체|문법/.test(s)?'국어':/수학|대수|미적분|확률|기하|경제 수학/.test(s)?'수학':/영어/.test(s)?'영어':/과학|물리|화학|생명|지구/.test(s)?'과학':/사회|한국사|지리|윤리|역사|정치|경제|법|문화/.test(s)?'사회':'기타';
 const SUBJ_COL=s=>s==='영어'?'var(--en)':s==='수학'?'var(--ma)':s==='국어'?'#e8590c':/사회/.test(s)?'#1c7ed6':/과학/.test(s)?'#7048e8':'#868e96';
 const nowHM=()=>{const n=new Date();return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`};
 function occurrences(day){
