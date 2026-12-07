@@ -273,6 +273,11 @@ const PASTEL=['#F5B5E1','#FFD3DC','#FFCB99','#FFE7A1','#BFE3F7','#A9B9E0','#CDEB
 const PASTEL_NAME={'#F5B5E1':'핑크','#FFD3DC':'분홍','#FFCB99':'주황','#FFE7A1':'노랑','#BFE3F7':'하늘','#A9B9E0':'네이비','#CDEBB8':'연두','#D9C8F2':'라벤더','#BDE8DD':'민트'};
 const stuColor=sid=>{const s=stu(sid);if(s&&s.color)return s.color;const i=STUDENTS.findIndex(x=>x.id===sid);return PASTEL[(i<0?0:i)%PASTEL.length]};
 const ALL_SCHEDULE=[], ALL_LESSONS=[], ASSIGN=[], RESULTS={}, ALL_SCHOOL=[];
+// 과제 과목: 영어·수학 + 기타(이름 직접 입력)
+const hwSubjSel=(cur,id)=>{const std=!cur||cur==='영어'||cur==='수학';return `<label>과목<select name="subj"${id?` id="${id}"`:''} data-hwsubj="1">${['영어','수학','기타'].map(x=>`<option${(std?x===(cur||'영어'):x==='기타')?' selected':''}>${x}</option>`).join('')}</select></label>
+    <label class="hw-etc"${std?' hidden':''}>과목 이름<input name="subj_hw" maxlength="20" placeholder="국어, 과학, 독서 …" value="${std?'':esc(cur)}"></label>`};
+const hwSubjects=()=>['영어','수학',...[...new Set((A||[]).map(a=>a.subj))].filter(s=>s&&s!=='영어'&&s!=='수학').sort()];
+const hwSubjOf=g=>g('subj')==='기타'?(g('subj_hw')||'').trim().slice(0,20):g('subj');
 const TYPES=['개념평가','맞춤평가','숙제평가','단원평가','내신모고','기출평가','독서평가'];
 const GRADES=['중1','중2','중3','고1','고2','고3'];
 const gradeChips=(name,cur,req)=>`<div class="rchips" role="radiogroup">${GRADES.map(g=>`<label><input type="radio" name="${name}" value="${g}"${g===cur?' checked':''}${req?' required':''}><span>${g}</span></label>`).join('')}</div>`;
@@ -545,7 +550,7 @@ function lineChart(series,labels,{min=0,max=100,unit='%'}={}){
 }
 
 function borine(){
-  const subs=['영어','수학'].filter(s=>gSubs[s]);
+  const subs=hwSubjects().filter(s=>gSubs[s]!==false);
   const pick=a=>subs.includes(a.subj)&&!a.ns;
   let start=null,end=null,pStart=null,pEnd=null,label='전체 기간',pLabel='';
   if(gPer==='주간'){start=monday(rDate);end=add(start,6);pStart=add(start,-7);pEnd=add(start,-1);label=`${mdw(start)} – ${mdw(end)}`;pLabel='지난주'}
@@ -574,7 +579,7 @@ function borine(){
   if(hw.length&&hwDone.length<hw.length)notes.push(`숙제평가 ${hw.length-hwDone.length}개를 아직 완료하지 않았어요.`);
   else if(hw.length)notes.push(`숙제평가는 모두 완료했어요${onTime.length===hwDone.length?', 마감도 다 지켰어요':''}.`);
   return `<div class="seg" role="group" aria-label="기간">${['전체','주간','월간'].map(k=>`<button data-gper="${k}" aria-pressed="${gPer===k}">${k}</button>`).join('')}</div>
-  <div class="chips">${['영어','수학'].map(s=>`<button class="chip sub ${s}" data-gsub="${s}" aria-pressed="${!!gSubs[s]}">${s}</button>`).join('')}</div>
+  <div class="chips">${hwSubjects().map(s=>`<button class="chip sub ${esc(s)}" data-gsub="${esc(s)}" aria-pressed="${gSubs[s]!==false}">${esc(s)}</button>`).join('')}</div>
   ${gPer!=='전체'?`<div class="nav card" style="padding:8px"><button data-rstep="-1" aria-label="이전">‹</button><b>${label}</b><button data-rstep="1" aria-label="다음">›</button></div>`:''}
   <section class="card"><h2>성취도 분석 리포트 <small>${label}</small></h2>
     ${g.length?`<div class="bigrate"><b>${avg}%</b><span>평균 정답률 ${delta(avg,pAvg)}</span></div>`:`<div class="empty" style="padding:12px 0">이 기간에 채점된 과제가 없어요.</div>`}
@@ -869,7 +874,7 @@ function tWork(){
   if(gradeId!=null) return tGrade(ASSIGN.find(a=>a.id===gradeId));
   const seg=`<div class="seg">${[['day','일간'],['week','주간'],['all','전체']].map(([k,l])=>`<button data-hwv="${k}" aria-pressed="${hwView===k}">${l}</button>`).join('')}</div>`;
   const newBox=`<details class="card" id="hwNewBox"${hwNewOpen?' open':''}><summary><b>새 과제 내기</b></summary><form id="hwForm" class="form" style="margin-top:12px">
-    <label>과목<select name="subj" id="hwSubj"><option>영어</option><option>수학</option></select></label>
+    ${hwSubjSel('영어','hwSubj')}
     <label>종류<select name="type" id="hwType">${TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label>
     ${lvSel('',TYPES[0])}
     <label class="full">제목<input name="title" required placeholder="관계대명사 워크북 2"></label>
@@ -1142,7 +1147,7 @@ function tEditHw(a){
   return `<div class="head"><button class="undo" data-unedit="1" style="padding:0">← ${bl}</button><h1>과제 편집</h1>
     <div class="sub">받은 학생 ${targets.length}명 · 채점 ${graded}명 · 고치면 받은 학생 모두에게 적용돼요</div></div>
   <form id="editHwForm" class="card form" data-id="${a.id}">
-    <label>과목<select name="subj">${['영어','수학'].map(x=>`<option${x===a.subj?' selected':''}>${x}</option>`).join('')}</select></label>
+    ${hwSubjSel(a.subj)}
     <label>종류<select name="type" id="hwType">${TYPES.map(t=>`<option${t===a.type?' selected':''}>${t}</option>`).join('')}</select></label>
     ${lvSel(a.lv||'',a.type)}
     <label class="full">제목<input name="title" value="${esc(a.title)}" required></label>
@@ -1495,7 +1500,8 @@ document.addEventListener('change',e=>{
   if(t.id==='mgSid'){mSid=+t.value;pinNotice=null;armed=null;render();return}
   if(t.id==='schoolSid'){bulkTerm=null;schoolSid=+t.value;render()}
   if(t.id==='hwType'){document.getElementById('unitOnly').style.display=t.value==='단원평가'?'grid':'none'}
-  if(t.id==='hwSubj')document.querySelectorAll('#hwTargets input').forEach(c=>{c.checked=stu(+c.value).subjects.includes(t.value)});
+  if(t.dataset&&t.dataset.hwsubj&&t.form){const b=t.form.querySelector('.hw-etc');if(b){b.hidden=t.value!=='기타';if(!b.hidden)b.querySelector('input').focus()}}
+  if(t.id==='hwSubj'&&t.value!=='기타')document.querySelectorAll('#hwTargets input').forEach(c=>{c.checked=stu(+c.value).subjects.includes(t.value)});
 });
 document.addEventListener('input',e=>{
   const t=e.target;if(!t.classList.contains('gin')||!t.dataset.total)return;
@@ -1607,7 +1613,8 @@ document.addEventListener('submit',async e=>{
     if(g('due')<g('given')){toast('마감일이 내준 날보다 빨라요');return}
     const maxC=Math.max(0,...Object.values(RESULTS[id]||{}).map(r=>r.correct??0));
     if(!(total>=1)||total<maxC){toast(`문항 수는 이미 채점된 맞은 수(${maxC})보다 작을 수 없어요`);return}
-    const row={subject:g('subj'),type:g('type'),title:g('title'),unit:g('unit'),given:g('given'),due:g('due'),total,no_score:fd.get('ns')==='1',level:g('lv')||null};
+    if(!hwSubjOf(g)){toast('과목 이름을 넣어 주세요');return}
+    const row={subject:hwSubjOf(g),type:g('type'),title:g('title'),unit:g('unit'),given:g('given'),due:g('due'),total,no_score:fd.get('ns')==='1',level:g('lv')||null};
     if(row.type==='단원평가'){row.max=+g('max')||100;row.nat=num(g('nat'));row.gn=num(g('gn'))}else{row.max=a.type==='단원평가'?null:a.max;row.nat=null;row.gn=null}
     await save(()=>DB.update('assignments',row,{id}),'과제를 고쳤어요');return}
   if(f.id==='addTargetsForm'){const ts=fd.getAll('t').map(Number);if(!ts.length){toast('추가할 학생을 골라 주세요');return}
@@ -1626,8 +1633,9 @@ document.addEventListener('submit',async e=>{
     await save(()=>DB.insert('teacher_todos',{student_id:U(sid),lesson_date:date,subject:subj,text:g('text'),due:g('due')||null}),'내 할일에 추가했어요');return}
   if(f.id==='lessonHwForm'||f.id==='hwForm'){
     const fromLesson=f.id==='lessonHwForm', ctx=lessonCtx||{};
-    const subj=fromLesson?ctx.subj:g('subj'), given=fromLesson?ctx.date:g('given');
+    const subj=fromLesson?ctx.subj:hwSubjOf(g), given=fromLesson?ctx.date:g('given');
     const ts=[...(fromLesson?[ctx.sid]:[]),...fd.getAll('t').map(Number)];
+    if(!subj){toast('과목 이름을 넣어 주세요');return}
     if(!g('title')||!g('unit')){toast('제목과 단원·목차를 넣어 주세요');return}
     if(g('due')<given){toast('마감일이 내준 날보다 빨라요');return}
     if(!ts.length){toast('대상 학생을 골라 주세요');return}
@@ -1788,7 +1796,7 @@ document.addEventListener('click',async e=>{
   else if(d.day){hwDate=d.day;if(hwMode==='week'){hwMode='day'}render()}
   else if(d.g){gTab=d.g;render()}
   else if(d.gper){gPer=d.gper;rDate=TODAY;render()}
-  else if(d.gsub){const k=d.gsub;if(gSubs[k]&&Object.values(gSubs).filter(Boolean).length===1){toast('과목을 하나는 켜 두어야 해요');return}gSubs[k]=!gSubs[k];render()}
+  else if(d.gsub){const k=d.gsub,on=hwSubjects().filter(s=>gSubs[s]!==false);if(gSubs[k]!==false&&on.length===1){toast('과목을 하나는 켜 두어야 해요');return}gSubs[k]=gSubs[k]===false;render()}
   else if(d.rstep){const x=D(rDate);rDate=gPer==='주간'?add(rDate,7*d.rstep):S(new Date(x.getFullYear(),x.getMonth()+ +d.rstep,1));render()}
   else if(d.term){term=d.term;render()}
 });
