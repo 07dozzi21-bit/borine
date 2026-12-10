@@ -566,6 +566,23 @@ function borine(){
   const delta=(v,p)=>v==null||p==null?'':`<span class="dl ${v-p>=0?'up':'down'}">${v-p>=0?'▲':'▼'} ${Math.abs(v-p).toFixed(1)}%p</span>`;
   const bySubj=subs.map(s=>{const xs=g.filter(a=>a.subj===s),ps=prev.filter(a=>a.subj===s);return {s,v:avgR(xs),p:avgR(ps),n:xs.length}});
   const byType=TYPES.map(t=>{const xs=g.filter(a=>a.type===t);return [t,avgR(xs),xs.length]}).filter(x=>x[2]);
+  // 등급 통계 (채점표에 등급을 넣은 과제)
+  const grd=(s0,e0)=>A.filter(a=>a.status==='graded'&&a.grade&&pick(a)&&inR(a,s0,e0)).sort((a,b)=>a.due.localeCompare(b.due));
+  const gr=grd(start,end), gPrev=gPer==='전체'?[]:grd(pStart,pEnd), isN=v=>/^\d+(\.\d+)?$/.test(v);
+  const gAvg=xs=>{const v=xs.filter(a=>isN(a.grade)).map(a=>+a.grade);return v.length?Math.round(v.reduce((x,y)=>x+y,0)/v.length*10)/10:null};
+  const gradeCard=(()=>{if(!gr.length)return '';
+    const cnt={};gr.forEach(a=>cnt[a.grade]=(cnt[a.grade]||0)+1);
+    const keys=Object.keys(cnt).sort((x,y)=>isN(x)&&isN(y)?x-y:isN(x)?-1:isN(y)?1:x.localeCompare(y)), mx=Math.max(...Object.values(cnt));
+    const av=gAvg(gr), pav=gAvg(gPrev), byT=TYPES.map(t=>[t,gAvg(gr.filter(a=>a.type===t)),gr.filter(a=>a.type===t&&isN(a.grade)).length]).filter(x=>x[2]);
+    const seq=gr.slice(-8);
+    return `<section class="card"><h2>등급 통계 <small>등급을 넣은 과제 ${gr.length}건</small></h2>
+      ${av!=null?`<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stat"><b>${av}등급</b><span>평균 등급</span></div>${gPer==='전체'?`<div class="stat"><b>${esc(gTxt(gr[gr.length-1].grade))}</b><span>최근 등급 · ${md(gr[gr.length-1].due)}</span></div>`:`<div class="stat"><b>${pav!=null?`${pav} → ${av}`:'-'}</b><span>${pav!=null?(av<pav?'지난 기간보다 올랐어요 ▲':av>pav?'지난 기간보다 내려갔어요 ▼':'지난 기간과 같아요'):'지난 기간 기록 없음'}</span></div>`}</div>`:''}
+      <h3 style="font-size:14px;margin:14px 0 6px">등급 분포</h3>
+      ${keys.map(k=>`<div class="sbar"><span class="tag">${esc(gTxt(k))}</span><div class="track"><i style="width:${Math.round(cnt[k]/mx*100)}%"></i></div><b>${cnt[k]}건</b><span class="muted" style="font-size:12px">${Math.round(cnt[k]/gr.length*100)}%</span></div>`).join('')}
+      ${byT.length>1?`<h3 style="font-size:14px;margin:14px 0 6px">평가 종류별 평균 등급</h3>${byT.map(([t,v,n])=>`<div class="row" style="border:0;padding:4px 0"><span>${t} <span class="muted" style="font-size:12px">${n}건</span></span><b>${v}등급</b></div>`).join('')}`:''}
+      <h3 style="font-size:14px;margin:14px 0 6px">최근 등급 흐름</h3>
+      <p style="margin:0;line-height:1.9">${seq.map((a,i)=>`<span class="nowrap"><span class="muted" style="font-size:12px">${md(a.due)}</span> <b>${esc(gTxt(a.grade))}</b></span>`).join(' <span class="muted">→</span> ')}</p>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">숫자 등급만 평균에 넣어요. 숫자가 작을수록 높은 등급으로 봐요.</p></section>`})();
   const byLv=LEVELS.map(v=>{const xs=g.filter(a=>a.lv===v);return [v,avgR(xs),xs.length]}).filter(x=>x[2]);
   const strong=g.filter(a=>rate(a)>=80).sort((a,b)=>rate(b)-rate(a)), weak=g.filter(a=>rate(a)<=50).sort((a,b)=>rate(a)-rate(b));
   const units=g.filter(a=>a.type==='단원평가'&&a.nat!=null);
@@ -592,6 +609,7 @@ function borine(){
     ${bySubj.map(x=>`<div class="sbar"><span class="tag ${x.s}">${x.s}</span><div class="track"><i style="width:${x.v??0}%;background:${col(x.s)}"></i></div><b>${x.v!=null?x.v+'%':'-'}</b>${delta(x.v,x.p)}</div>`).join('')}</section>`:''}
   ${byType.length?`<section class="card"><h2>평가 종류별 정답률</h2>${byType.map(([t,v,n])=>`<div class="sbar"><span class="tag type">${t}</span><div class="track"><i style="width:${v}%"></i></div><b>${v}%</b><span class="muted" style="font-size:12px">${n}건</span></div>`).join('')}</section>`:''}
   ${byLv.length?`<section class="card"><h2>난이도별 정답률</h2>${byLv.map(([v,r,n])=>`<div class="sbar"><span class="tag lvt lvt${v}">난이도 ${v}</span><div class="track"><i style="width:${r}%"></i></div><b>${r}%</b><span class="muted" style="font-size:12px">${n}건</span></div>`).join('')}</section>`:''}
+  ${gradeCard}
   ${g.length>1?`<section class="card"><h2>정답률 추이 <small>마감일 순</small></h2>${lineChart(subs.map(s=>({color:col(s),labels:true,values:g.map(a=>a.subj===s?rate(a):null)})),g.map(a=>md(a.due)))}
     <div class="legend">${subs.map(s=>`<span><i style="background:${col(s)}"></i>${esc(s)}</span>`).join('')}</div></section>`:''}
   ${g.length?`<section class="card"><h2>잘한 과제 <small>정답률 80% 이상</small></h2>${strong.length?strong.map(a=>`<div class="weak"><span class="tag ${a.subj}">${a.subj}</span><span><b>${esc(a.title)}</b> ${lvTag(a)}<div class="muted" style="font-size:12px">${a.type} · ${esc(a.unit)}</div></span><span class="n" style="color:var(--ok)">${rate(a)}%</span></div>`).join(''):'<div class="empty" style="padding:10px 0">아직 없어요.</div>'}</section>
