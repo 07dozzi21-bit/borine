@@ -15,7 +15,7 @@ const ymd = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pa
 const W = "일월화수목금토";
 const mdw = (s: string) => { const d = new Date(s + "T00:00:00Z"); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${W[d.getUTCDay()]})`; };
 const hm12 = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${pad(m)}`; };
-const DEF = { new_hw: true, due_on: true, due_when: "prev", due_hour: 20, lesson_on: true, lesson_min: 60 };
+const DEF = { new_hw: true, due_on: true, due_when: "prev", due_hour: 20, lesson_on: true, lesson_min: 60, lesson_opts: ["60"] as string[] };
 
 type Msg = { uid: string; key: string; title: string; body: string; tag: string };
 
@@ -98,28 +98,55 @@ Deno.serve(async (req) => {
   }
 
   // 3) 수업 알림 (정규 + 보충, 결석 표시된 수업은 빼고)
-  const lu = uids.filter((u) => P[u].lesson_on);
+  //    lesson_opts: "30","60","120","180" = 수업 N분 전 / "am:8" = 당일 오전 8시에 오늘 수업 / "pm:21" = 전날 오후 9시에 내일 수업
+  const lu = uids.filter((u) => P[u].lesson_on && (P[u].lesson_opts || []).length);
   if (lu.length) {
-    const ym = today.slice(0, 7);
-    const [{ data: sc }, { data: mk }, { data: ls }] = await Promise.all([
-      sb.from("schedules").select("student_id,dow,time,subject,start_month,end_month").in("student_id", lu).eq("dow", now.getUTCDay()),
-      sb.from("makeup_lessons").select("student_id,time,subject").in("student_id", lu).eq("date", today),
-      sb.from("lessons").select("student_id,subject,attend").in("student_id", lu).eq("date", today),
-    ]);
     type O = { student_id: string; time: string; subject: string; start_month?: string | null; end_month?: string | null; extra?: boolean };
-    const occ: O[] = [
-      ...((sc || []) as O[]).filter((x) => (!x.start_month || x.start_month <= ym) && (!x.end_month || x.end_month >= ym)),
-      ...((mk || []) as O[]).map((x) => ({ ...x, extra: true })),
-    ];
-    for (const o of occ) {
-      const p = P[o.student_id];
-      const [h, m] = o.time.split(":").map(Number);
-      const diff = h * 60 + m - nowMin;
-      if (diff <= 0 || diff > p.lesson_min + 2 || diff < p.lesson_min - 30) continue;
-      if ((ls || []).some((l: { student_id: string; subject: string; attend: string | null }) => l.student_id === o.student_id && l.subject === o.subject && l.attend === "결석")) continue;
-      const left = p.lesson_min === 30 ? "30분" : p.lesson_min === 60 ? "1시간" : "2시간";
-      msgs.push({ uid: o.student_id, key: `les:${o.student_id}:${today}:${o.subject}:${o.time}`, title: `${o.subject} ${o.extra ? "보충수업" : "수업"} ${left} 전이에요`,
-        body: `오늘 ${hm12(o.time)} ${o.subject}${o.extra ? " 보충수업" : " 수업"}`, tag: `les${today}${o.time}` });
+    const occOf = async (day: string) => {
+      const d = new Date(day + "T00:00:00Z"), ym = day.slice(0, 7);
+      const [{ data: sc }, { data: mk }, { data: ls }] = await Promise.all([
+        sb.from("schedules").select("student_id,dow,time,subject,start_month,end_month").in("student_id", lu).eq("dow", d.getUTCDay()),
+        sb.from("makeup_lessons").select("student_id,time,subject").in("student_id", lu).eq("date", day),
+        sb.from("lessons").select("student_id,subject,attend").in("student_id", lu).eq("date", day),
+      ]);
+      const absent = (o: O) => (ls || []).some((l: { student_id: string; subject: string; attend: string | null }) => l.student_id === o.student_id && l.subject === o.subject && l.attend === "결석");
+      return [
+        ...((sc || []) as O[]).filter((x) => (!x.start_month || x.start_month <= ym) && (!x.end_month || x.end_month >= ym)),
+        ...((mk || []) as O[]).map((x) => ({ ...x, extra: true })),
+      ].filter((o) => !absent(o)).sort((a, b) => a.time.localeCompare(b.time));
+    };
+    const label = (o: O) => `${hm12(o.time)} ${o.subject}${o.extra ? " 보충" : ""}`;
+    const occT = await occOf(today);
+    const needTomorrow = lu.some((u) => (P[u].lesson_opts || []).some((x) => x.startsWith("pm:")));
+    const occN = needTomorrow ? await occOf(tomorrow) : [];
+    for (const uid of lu) {
+      const opts = P[uid].lesson_opts || [];
+      const mine = occT.filter((o) => o.student_id === uid);
+      for (const opt of opts) {
+        if (/^\d+$/.test(opt)) { // N분 전
+          const mn = +opt;
+          for (const o of mine) {
+            const [h, m] = o.time.split(":").map(Number);
+            const diff = h * 60 + m - nowMin;
+            if (diff <= 0 || diff > mn + 2 || diff <= mn - 10) continue;
+            const left = mn < 60 ? `${mn}분` : `${mn / 60}시간`;
+            msgs.push({ uid, key: `les:${uid}:${today}:${o.subject}:${o.time}:${mn}`, title: `${o.subject} ${o.extra ? "보충수업" : "수업"} ${left} 전이에요`,
+              body: `오늘 ${label(o)}`, tag: `les${today}${o.time}` });
+          }
+        } else if (opt.startsWith("am:")) { // 당일 아침
+          const H = +opt.slice(3);
+          if (nowMin < H * 60 || nowMin >= H * 60 + 60) continue;
+          const left = mine.filter((o) => o.time > `${pad(H)}:00`);
+          if (!left.length) continue;
+          msgs.push({ uid, key: `am:${uid}:${today}`, title: `오늘 수업 ${left.length}개`, body: left.map(label).join("\n"), tag: `am${today}` });
+        } else if (opt.startsWith("pm:")) { // 전날 저녁
+          const H = +opt.slice(3);
+          if (nowMin < H * 60 || nowMin >= H * 60 + 60) continue;
+          const next = occN.filter((o) => o.student_id === uid);
+          if (!next.length) continue;
+          msgs.push({ uid, key: `pm:${uid}:${tomorrow}`, title: `내일 수업 ${next.length}개`, body: next.map(label).join("\n"), tag: `pm${tomorrow}` });
+        }
+      }
     }
   }
 
