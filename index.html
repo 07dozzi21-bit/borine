@@ -27,6 +27,7 @@
   --en:light-dark(#f2c200,#f5cf3a);--ma:light-dark(#2f9e44,#69db7c);--bad:light-dark(#b3261e,#f2b8b5);--ok:light-dark(#2f6b2a,#9fd49a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+.lgrow{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.lgrow label{display:grid;gap:4px;font-size:12px;color:var(--mute)}.lgrow .gin{width:64px}.lgrow .btn{margin-left:auto}
 .tpick{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
 .tag.lvt{background:#EEE7F8;color:#5B4A86;font-size:12px;padding:2px 8px;font-weight:600}.tag.lvtA{background:#DDF0E3;color:#2F6B45}.tag.lvtB{background:#E3EEF8;color:#2F5677}.tag.lvtC{background:#FBEFD9;color:#8A5A12}.tag.lvtD{background:#F8E0E0;color:#8E3434}
 .whos{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}.who{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;color:#2b2b2b;white-space:nowrap}
@@ -1278,6 +1279,17 @@ function tLessonPage(){
     <label class="full">잘한 점<textarea name="good">${esc(l.good||'')}</textarea></label>
     <label class="full">보완할 점<textarea name="next">${esc(l.next||'')}</textarea></label>
     <button class="btn full">기록 저장</button></form></section>
+  ${(()=>{const dues=ASSIGN.filter(a=>a.due===date&&RESULTS[a.id]?.[sid]).sort((a,b)=>subjSort(a.subj,b.subj)||a.id-b.id);if(!dues.length)return '';
+    return `<section class="card"><h2>확인할 과제 <small>마감 ${mdw(date)} · ${dues.length}개</small></h2>${dues.map(a=>{const r=RESULTS[a.id][sid], unit=a.type==='단원평가', mx=a.max??100;
+      const st=r.status==='graded'?'<span class="st done">채점됨</span>':r.status==='submitted'?`<span class="st done">완료 ${fmtAt(r.doneAt)}</span>`:'<span class="st late">미완료</span>';
+      return `<form class="lgForm" data-id="${a.id}" data-sid="${sid}" style="border-top:1px solid var(--line);padding:12px 0">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${sTag(a.subj)}<span class="tag type">${a.type}</span>${lvTag(a)}${a.ns?'<span class="tag ns">미반영</span>':''}${st}</div>
+        <div style="margin:6px 0 8px"><b>${esc(a.title)}</b> <span class="muted" style="font-size:12px">${esc(a.unit)} · ${a.total}문항</span></div>
+        <div class="lgrow"><label>맞은 수<span class="nowrap"><input class="gin" name="c" type="number" min="0" max="${a.total}" inputmode="numeric" value="${r.correct??''}"> / ${a.total}</span></label>
+          <label>점수${unit?` / ${a.max}`:''}<input class="gin" name="s" type="number" min="0" max="${unit?a.max:mx}" step="0.1" value="${r.score??''}"></label>
+          <label>등급<input class="gin" name="gr" maxlength="6" value="${esc(r.grade||'')}" placeholder="1, A"></label>
+          <button class="btn sm">저장</button></div></form>`}).join('')}
+      <p class="muted" style="margin:6px 0 0;font-size:13px">이 날 마감인 이 학생 과제예요. 다른 학생 것까지 한 번에 채점하려면 과제 탭에서 하세요.</p></section>`})()}
   <section class="card"><h2>과제 내기 <small>${subj} · 내준 날 ${mdw(date)}</small></h2>
     <form id="lessonHwForm" class="form">
       <label>종류<select name="type" id="hwType">${TYPES.map(t=>`<option${t==='숙제평가'?' selected':''}>${t}</option>`).join('')}</select></label>
@@ -1666,6 +1678,12 @@ document.addEventListener('submit',async e=>{
       try{await DB.insertMany('results',ts.map(n=>({assignment_id:a.id,student_id:U(n)})))}catch(er){await DB.remove('assignments',{id:a.id});throw er}},`${ts.length}명에게 과제를 냈어요`);
     if(ok&&row.type==='단원평가'&&newId!=null){gradeBack=fromLesson?{kind:'lesson',ctx:lessonCtx,back:backTo}:null;gradeHl=null;editHw=null;ttab='work';lessonCtx=null;stuDetail=null;hwView='list';gradeId=newId;render();window.scrollTo(0,0);return}
     if(ok&&!fromLesson){hwNewOpen=false;render();window.scrollTo(0,0)}return}
+  if(f.classList.contains('lgForm')){const a=ASSIGN.find(x=>x.id===+f.dataset.id), sid=+f.dataset.sid, unit=a.type==='단원평가', mx=unit?a.max:(a.max??100);
+    const c=num(g('c')), sc=num(g('s')), gr=(g('gr')||'').trim().toUpperCase().slice(0,6);
+    if(c==null&&sc==null&&!gr){toast('맞은 수·점수·등급 중 하나는 넣어 주세요');return}
+    if(c!=null&&(!Number.isInteger(c)||c<0||c>a.total)){toast(`맞은 수는 0~${a.total} 정수예요`);return}
+    if(sc!=null&&(sc<0||sc>mx)){toast(`점수를 0~${mx}로 넣어 주세요`);return}
+    await save(()=>DB.update('results',{status:'graded',correct:c,score:sc,grade:gr||null},{assignment_id:a.id,student_id:U(sid)}),`'${a.title}' 채점을 저장했어요`);return}
   if(f.id==='gradeForm'){
     const a=ASSIGN.find(x=>x.id===+f.dataset.id);const ups=[];
     for(const sid of Object.keys(RESULTS[a.id]||{})){
