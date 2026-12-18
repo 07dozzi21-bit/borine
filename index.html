@@ -145,7 +145,7 @@ th{font-size:12px;color:var(--mute);font-weight:500}.num{text-align:right;white-
 .wk-today{border-color:var(--deep)}
 [hidden]{display:none!important}
 .btab{border-collapse:collapse;width:100%;font-size:14px}.btab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px}.btab td{padding:3px 4px;white-space:nowrap}
-.btab td:first-child{min-width:64px}.btab input,.btab select{width:100%;min-width:50px;padding:8px 6px;font-size:15px}.btab tr.muted td{opacity:.55}
+.btab td:first-child{min-width:64px}.btab td:first-child,.btab th:first-child{position:sticky;left:0;background:var(--card);z-index:1}.btab input,.btab select{width:100%;min-width:50px;padding:8px 6px;font-size:15px}.btab tr.muted td{opacity:.55}.btab input[type=number]{-moz-appearance:textfield;appearance:textfield;padding:8px 4px;text-align:center;min-width:58px}.btab input::-webkit-outer-spin-button,.btab input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .head .greet{margin:4px 0 0;font-size:16px;font-weight:500;color:var(--mute);line-height:1.4}
 .memo{padding:10px 0;border-bottom:1px solid var(--line)}.memo .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .memo .mt{white-space:pre-wrap;word-break:break-word;margin-top:6px;font-size:15px;line-height:1.5}
@@ -1144,12 +1144,14 @@ function bulkCard(sid,who){
       ${hi?`<td><select name="b${i}_rg"${lock?' disabled':''}>${['',...Array.from({length:gradeSys(sid)},(_,k)=>k+1)].map(v=>`<option${String(v)===String(r.rg??'')?' selected':''}>${v}</option>`).join('')}</select></td>`
         :`<td><input name="b${i}_cv" type="number" min="0" max="9" inputmode="numeric" value="${r.conv??''}"${lock?' disabled':''}></td>`}
       <td><input name="b${i}_raw" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.raw??''}"${lock?' disabled':''}></td>
-      <td><input name="b${i}_avg" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.avg??''}"${lock?' disabled':''}></td></tr>`};
+      <td><input name="b${i}_avg" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="${r.avg??''}"${lock?' disabled':''}></td>
+      <td><input name="b${i}_rank" type="number" min="1" max="2000" inputmode="numeric" value="${r.rank??''}"${lock?' disabled':''}></td>
+      <td><input name="b${i}_n" type="number" min="1" max="2000" inputmode="numeric" value="${r.n??''}"${lock?' disabled':''}></td></tr>`};
   const n=names.length;
   return `<details class="card"${bulkTerm?' open':''}><summary><b>통지표로 한 번에 입력</b> <span class="muted" style="font-size:13px">한 학기 전 과목</span></summary>
     <form id="bulkForm" data-sid="${sid}" data-who="${who}" data-n="${n+2}" style="margin-top:12px">
       <label class="fl">학기<select name="term" data-bulkterm="1">${terms.map(t=>`<option${t===bt?' selected':''}>${t}</option>`).join('')}</select></label>
-      <div style="overflow-x:auto;margin-top:10px"><table class="btab"><thead><tr><th>과목</th><th>성취도</th><th>${hi?`등급<small style="font-weight:400">(${gradeSys(sid)}등급제)</small>`:'환산'}</th><th>점수</th><th>평균</th></tr></thead>
+      <div style="overflow-x:auto;margin-top:10px"><table class="btab"><thead><tr><th>과목</th><th>성취도</th><th>${hi?`등급<small style="font-weight:400">(${gradeSys(sid)}등급제)</small>`:'환산'}</th><th>원점수</th><th>과목평균</th><th>석차</th><th>수강자수</th></tr></thead>
       <tbody>${names.map((nm,i)=>row(nm,i,editable(nm))).join('')}${row('',n,true)}${row('',n+1,true)}</tbody></table></div>
       <p class="muted" style="font-size:13px;margin:8px 0">빈칸이거나 0점·성취도 없음인 과목은 저장하지 않아요.</p>
       <button class="btn full" style="width:100%">이 학기 저장</button></form></details>`;
@@ -1653,12 +1655,12 @@ document.addEventListener('submit',async e=>{
     if(mine&&preview){toast('미리보기에서는 입력할 수 없어요');return}
     const rows=[], renamed=[];let skipped=0, bad='';
     for(let i=0;i<n;i++){const el=k=>f.elements['b'+i+'_'+k];if(!el('name'))continue;const nm=(el('name').value||'').trim().slice(0,20);
-      const lv=el('lv')?.value||'', cv=el('cv')?(el('cv').value===''?null:+el('cv').value):undefined, rg=el('rg')?(el('rg').value===''?null:+el('rg').value):undefined, raw=el('raw')?.value===''?null:+el('raw').value, av=el('avg')?(el('avg').value===''?null:+el('avg').value):undefined;
-      if(!nm||(!lv&&!raw&&!rg))continue;
-      if(raw!=null&&(raw<0||raw>100)){bad=nm+' 점수는 0~100';break}if(av!=null&&av!==undefined&&(av<0||av>100)){bad=nm+' 평균은 0~100';break}if(cv!=null&&cv!==undefined&&(cv<0||cv>9||!Number.isInteger(cv))){bad=nm+' 환산점수는 0~9 정수';break}
+      const lv=el('lv')?.value||'', cv=el('cv')?(el('cv').value===''?null:+el('cv').value):undefined, rg=el('rg')?(el('rg').value===''?null:+el('rg').value):undefined, raw=el('raw')?.value===''?null:+el('raw').value, av=el('avg')?(el('avg').value===''?null:+el('avg').value):undefined, rk=el('rank')?(el('rank').value===''?null:+el('rank').value):undefined, nn2=el('n')?(el('n').value===''?null:+el('n').value):undefined;
+      if(!nm||(!lv&&!raw&&!rg&&!rk))continue;
+      if(raw!=null&&(raw<0||raw>100)){bad=nm+' 원점수는 0~100';break}if(av!=null&&av!==undefined&&(av<0||av>100)){bad=nm+' 과목평균은 0~100';break}if(rk!=null&&rk!==undefined&&(!Number.isInteger(rk)||rk<1)){bad=nm+' 석차는 1 이상 정수';break}if(nn2!=null&&nn2!==undefined&&(!Number.isInteger(nn2)||nn2<1)){bad=nm+' 수강자수는 1 이상 정수';break}if(rk&&nn2&&rk>nn2){bad=nm+' 석차는 수강자수 이하';break}if(cv!=null&&cv!==undefined&&(cv<0||cv>9||!Number.isInteger(cv))){bad=nm+' 환산점수는 0~9 정수';break}
       const ex=ALL_SCHOOL.find(x=>x.sid===sid&&x.term===term&&x.subj===nm);if(mine&&ex&&!ex.byStu){skipped++;continue}
       const orig=el('orig')?.value;if(orig&&orig!==nm&&!(mine&&ALL_SCHOOL.find(x=>x.sid===sid&&x.term===term&&x.subj===orig&&!x.byStu)))renamed.push(orig);
-      rows.push({student_id:U(sid),term,subject:nm,lv,sem_raw:raw,by_student:mine,...(cv!==undefined?{conv:cv}:{}),...(rg!==undefined?{rgrade:rg}:{}),...(av!==undefined?{avg:av}:{})})}
+      rows.push({student_id:U(sid),term,subject:nm,lv,sem_raw:raw,by_student:mine,...(cv!==undefined?{conv:cv}:{}),...(rg!==undefined?{rgrade:rg}:{}),...(av!==undefined?{avg:av}:{}),...(rk!==undefined?{rank:rk}:{}),...(nn2!==undefined?{n:nn2}:{})})}
     if(bad){toast(bad+'로 넣어 주세요');return}
     if(!rows.length){toast(skipped?'선생님이 확인한 과목만 있어서 바꿀 게 없어요':'입력한 과목이 없어요');return}
     bulkTerm=term;
