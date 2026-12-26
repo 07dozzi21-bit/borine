@@ -1305,7 +1305,14 @@ function tStudentDetail(sid){
 
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&(t.dataset.lday||t.dataset.lhour)){const k=t.dataset.lday||t.dataset.lhour,O=(NOTIF.prefs.lesson_opts||[]).filter(x=>!x.startsWith(k+':')),sel=document.querySelector(`[data-lhour=${k}]`),cb=document.querySelector(`[data-lday=${k}]`);if(cb&&cb.checked)O.push(sel.value);notifPref('lesson_opts',O);return}if(t.dataset&&t.dataset.np){const k=t.dataset.np;notifPref(k,t.type==='checkbox'?t.checked:(k==='due_when'?t.value:+t.value));return}if(t.dataset&&t.dataset.tp){const w=t.closest('.tpick');w.querySelector('input[name=time]').value=w.querySelector('[data-tp=h]').value+':'+w.querySelector('[data-tp=m]').value}},true);
 document.addEventListener('toggle',e=>{if(e.target.id==='mkAddBox')mkAddOpen=e.target.open;if(e.target.id==='hwNewBox')hwNewOpen=e.target.open},true);
-function tLessonPage(){
+// 수업 페이지의 칸들을 접었다 펴는 토글로 (열림 상태는 이 기기에 기억)
+let LP_OPEN={'출결':true,'수업 기록':true,'확인할 과제':true};try{Object.assign(LP_OPEN,JSON.parse(localStorage.getItem('lpOpen')||'{}'))}catch(e){}
+function lpToggle(html){return html.replace(/<section class="card( private)?"><h2>([^<]*?)\s*(<small>[\s\S]*?<\/small>)?<\/h2>/g,(m,pv,t,sm)=>{const k=t.replace(/^🔒\s*/,'').trim();
+    return `<details class="card${pv||''}" data-lp="${esc(k)}"${LP_OPEN[k]?' open':''}><summary><b>${t.trim()}</b>${sm?` <span class="muted" style="font-size:13px">${sm.replace(/<\/?small>/g,'')}</span>`:''}</summary><div style="margin-top:12px">`})
+  .replace(/<\/section>/g,'</div></details>')}
+document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.lp;if(k){LP_OPEN[k]=e.target.open;try{localStorage.setItem('lpOpen',JSON.stringify(LP_OPEN))}catch(_){}}},true);
+function tLessonPage(){return lpToggle(tLessonPage0())}
+function tLessonPage0(){
   const {sid,date,subj}=lessonCtx, s=stu(sid);if(!s){lessonCtx=null;return render()}
   const time=timeOf(sid,date,subj), l=lessonOf(sid,date,subj)||{};
   const given=ASSIGN.filter(a=>a.from===lkey(sid,date,subj)||(a.given===date&&a.subj===subj&&RESULTS[a.id]?.[sid]));
